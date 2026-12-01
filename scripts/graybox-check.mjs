@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { canOpenDoor, crouchingHeight, standingHeight, startPlayer, updatePlayer } from '../src/graybox.ts'
+
+const neutral = { side: 0, forward: 0, lookX: 0, lookY: 0, sprint: false, crouch: false, interact: false, jump: false }
+function step(player, values, count = 1, elapsed = 1 / 60) {
+  for (let i = 0; i < count; i++) player = updatePlayer(player, { ...neutral, ...values }, elapsed)
+  return player
+}
+
+const start = startPlayer()
+const takeoff = step(start, { forward: 1, jump: true })
+assert(takeoff.y > 0 && takeoff.z < start.z)
+const airborne = step(takeoff, {}, 20)
+assert(airborne.y > 0 && airborne.verticalSpeed < 0)
+assert.deepEqual(step(airborne, { jump: true }), step(airborne, {}))
+assert.equal(step(airborne, {}, 60).y, 0)
+assert.equal(step(start, { crouch: true, jump: true }).y, 0)
+const lowering = step(start, { crouch: true }, 6)
+assert(lowering.height < standingHeight && lowering.height > crouchingHeight)
+assert.equal(step(lowering, {}, 7).height, standingHeight)
+const lowered = step(start, { crouch: true }, 13)
+assert.equal(lowered.height, crouchingHeight)
+const rising = step(lowered, {}, 6)
+assert(rising.height > crouchingHeight && rising.height < standingHeight)
+assert.equal(step(rising, {}, 7).height, standingHeight)
+const loweringAt30Fps = step(start, { crouch: true }, 3, 1 / 30)
+assert(Math.abs(loweringAt30Fps.height - lowering.height) < 1e-9)
+const walk = step(start, { forward: 1 }, 60)
+const run = step(start, { forward: 1, sprint: true }, 60)
+assert(run.z < walk.z)
+const turned = step(start, { lookX: Math.PI / 16 / 0.001 }, 8)
+const look = step(turned, { forward: 1 })
+assert(look.x > start.x && Math.abs(look.z - start.z) < 1e-9)
+assert.equal(step(start, { lookY: 200 }, 10).pitch, 1.45)
+assert.equal(step(start, { lookX: 450, lookY: -70 }).yaw, start.yaw)
+assert.equal(step(start, { lookY: Infinity }).pitch, start.pitch)
+const mouse = { ...neutral, lookX: 100, lookY: -100 }
+assert.equal(updatePlayer(start, mouse, 1 / 60).yaw, 0.1)
+assert.equal(updatePlayer(start, mouse, 1 / 60, 50).yaw, 0.05)
+const wall = step(start, { side: 1 }, 140)
+assert(wall.x <= 3 - 0.28 && wall.x > 2.65)
+const blocked = step(start, { forward: 1, sprint: true }, 220)
+assert(blocked.z > -7 && blocked.z < -6.5)
+const low = step(blocked, { forward: 1, crouch: true }, 56)
+assert(low.z < -8 && low.z > -9)
+const release = step(low, { forward: 1 }, 10)
+assert.equal(release.height, crouchingHeight)
+assert.equal(step(release, { jump: true }).y, 0)
+const shut = step(release, { forward: 1 }, 180)
+assert.equal(shut.height, standingHeight)
+assert(shut.z > -11.8 && shut.z < -11.3)
+assert.equal(canOpenDoor(shut), true)
+assert.equal(canOpenDoor({ ...shut, yaw: Math.PI }), false)
+assert.equal(step(start, { interact: true }).doorOpen, false)
+const open = step(shut, { interact: true })
+assert.equal(open.doorOpen, true)
+const end = step(open, { forward: 1 }, 150)
+assert(end.z < -15 && end.z > -16.7)
+console.log('PASS: crouch and stand transitions, camera-relative movement, sprint, wall, crawl, stand clearance, door range, door facing, exit')
+
+

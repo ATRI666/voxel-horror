@@ -1,0 +1,15 @@
+{
+  "id": "voxel-horror",
+  "name": "Voxel Horror",
+  "schemaVersion": "3.0.0",
+  "assetRoots": [
+    "assets"
+  ],
+  "assetLibraries": [
+    "@forgeax/engine/content"
+  ],
+  "roots": {
+    "engine": "0db83c9a-c244-571a-9682-db80f50b1d30",
+    "frontend": "24775ee4-9ec7-5190-a5f5-ff97c1f91367"
+  }
+}
