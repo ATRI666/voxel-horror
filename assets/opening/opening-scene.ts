@@ -1,0 +1,127 @@
+import type { EntityHandle, World } from '@forgeax/engine/ecs'
+import { quat } from '@forgeax/engine/math'
+import { Skin } from '@forgeax/engine/skinning'
+import { PointLight } from '@forgeax/engine/render'
+import { Name, Transform } from '@forgeax/engine/scene'
+import type { Block, Player, Vec3 } from '../../src/graybox.ts'
+import { houseDecor, openingObstacles } from '../../src/house-blockout.ts'
+import { bedroomDoor, chores, openingDoorAngle, openingProps, sisterPose, windowLight } from '../../src/opening.ts'
+
+export const sisterSceneGuid = '01a236b7-3004-7d13-bc43-ab28ad9879bc'
+export const sisterActor = 'house-promise-sister'
+const hidden: Vec3 = [0, -50, 0]
+const axisY: Vec3 = [0, 1, 0]
+const axisZ: Vec3 = [0, 0, 1]
+
+export function openingScene(world: World, resolve: (id: string) => EntityHandle, sisterRoot: EntityHandle) {
+  const actor = resolve(sisterActor)
+  const door = resolve(bedroomDoor.id)
+  const daylight = resolve(windowLight)
+  const props = new Map(Object.values(openingProps).map(id => {
+    const block = houseDecor.find(prop => prop.id === id)!
+    return [id, { block, entity: resolve(id) }]
+  }))
+  const wreckage = [...openingObstacles, ...houseDecor.filter(prop => prop.id.startsWith('house-promise-hall-'))].map(block => ({ block, entity: resolve(block.id) }))
+  const nodes = [...world.iterDescendants(sisterRoot)]
+  const boneNames = ['Hips', 'Spine', 'Chest', 'Head', 'UpperArm.L', 'Forearm.L', 'UpperArm.R', 'Forearm.R',
+    'Thigh.L', 'Shin.L', 'Foot.L', 'Thigh.R', 'Shin.R', 'Foot.R'] as const
+  const named = new Map(nodes.flatMap(entity => {
+    const name = world.get(entity, Name)
+    return name.ok && !world.get(entity, Skin).ok ? [[name.value.value, entity] as const] : []
+  }))
+  const bones = boneNames.map(name => {
+    const entity = named.get(name)
+    if (entity === undefined) throw new Error('Missing Sister bone: ' + name)
+    return entity
+  })
+  for (const entity of nodes) {
+    if (world.get(entity, Skin).ok) world.set(entity, Skin, { joints: bones }).unwrap()
+  }
+  const rotation = quat.create()
+  const boneRotation = (name: typeof boneNames[number], pitch: number, yaw = 0, roll = 0) => {
+    quat.fromEuler(rotation, pitch, yaw, roll, 'XYZ')
+    world.set(named.get(name)!, Transform, { quat: Array.from(rotation) }).unwrap()
+  }
+  let lastPose = false
+  let lastWreckage: boolean | undefined
+  let lastProps = ''
+  let lastDoor = -1
+  const place = (entry: { block: Block; entity: EntityHandle }, pos: Vec3, scale = entry.block.size) => {
+    world.set(entry.entity, Transform, { pos, scale }).unwrap()
+  }
+  return (player: Player) => {
+    const state = player.opening
+    if (!state) return
+    const pose = sisterPose(state, player)
+    if (pose) {
+      // The rigged Sister faces local -Z.
+      quat.fromAxisAngle(rotation, axisY, pose.yaw + Math.PI)
+      world.set(actor, Transform, { pos: [pose.at[0], Math.abs(pose.stride) * 0.028, pose.at[2]], quat: Array.from(rotation) }).unwrap()
+      boneRotation('Hips', 0, 0, pose.stride * 0.026)
+      boneRotation('Spine', -pose.lean * 0.7, pose.talk * 0.027)
+      boneRotation('Chest', -pose.lean * 0.3 + 0.014 * Math.sin(state.time * 3))
+      boneRotation('Head', -pose.lean * 0.46 + pose.talk * 0.055, pose.talk * 0.05)
+      const reach = pose.tap * (0.82 + 0.19 * Math.sin(state.time * 17)) + 0.55 * pose.close
+      for (const [side, sign] of [['L', -1], ['R', 1]] as const) {
+        boneRotation(`Thigh.${side}`, sign * pose.stride * 0.42)
+        boneRotation(`Shin.${side}`, -Math.max(0, sign * pose.stride) * 0.32)
+        boneRotation(`Foot.${side}`, -sign * pose.stride * 0.13)
+        boneRotation(`UpperArm.${side}`, -sign * pose.stride * 0.31 + (side === 'R' ? reach : 0), 0, pose.hips ? sign * 0.36 : 0)
+        boneRotation(`Forearm.${side}`, pose.hips ? 0.62 : 0.10 + (side === 'R' ? reach * 0.49 : 0), 0, pose.hips ? -sign * 0.82 : 0)
+      }
+    } else if (lastPose) world.set(actor, Transform, { pos: hidden }).unwrap()
+    lastPose = Boolean(pose)
+
+    const angle = openingDoorAngle(state)
+    if (angle !== lastDoor) {
+      const [x, y, z] = bedroomDoor.center
+      const half = bedroomDoor.size[2] / 2
+      const turned = (centerX: number, centerY: number, centerZ: number) => {
+        const dz = centerZ - (z - half)
+        return [x + (centerX - x) * Math.cos(angle) + dz * Math.sin(angle), centerY,
+          z - half + dz * Math.cos(angle) - (centerX - x) * Math.sin(angle)]
+      }
+      quat.fromAxisAngle(rotation, axisY, angle)
+      world.set(door, Transform, { pos: turned(x, y, z), quat: Array.from(rotation) }).unwrap()
+      lastDoor = angle
+    }
+    const revealed = ['reveal', 'tutorial', 'explore'].includes(state.phase)
+    if (revealed !== lastWreckage) {
+      for (const entry of wreckage) {
+        place(entry, revealed ? entry.block.center : hidden)
+        if (entry.block.id.endsWith('cabinet') || entry.block.id.endsWith('beam')) {
+          quat.fromAxisAngle(rotation, axisZ, entry.block.id.endsWith('cabinet') ? -0.61 : 0.17)
+          world.set(entry.entity, Transform, { quat: Array.from(rotation) }).unwrap()
+        }
+      }
+      lastWreckage = revealed
+    }
+    const propKey = `${state.completed}/${state.active}/${state.elapsed}`
+    if (propKey === lastProps) return
+    lastProps = propKey
+    const amount = (task: number) => {
+      const t = state.completed & (1 << task) ? 1 : state.active === task ? Math.min(1, state.elapsed / chores[task]!.seconds) : 0
+      return t * t * (3 - 2 * t)
+    }
+    const curtains = amount(3)
+    for (const [id, side] of [[openingProps.curtainLeft, -1], [openingProps.curtainRight, 1]] as const) {
+      const entry = props.get(id)!
+      const { center: [x, y, z], size: [width, height, depth] } = entry.block
+      place(entry, [x + side * 0.59 * curtains, y, z], [width * (1 - 0.66 * curtains), height, depth])
+    }
+    world.set(daylight, PointLight, { intensity: 1.2 + curtains * 34 }).unwrap()
+    const blanket = props.get(openingProps.blanket)!
+    const { center: [bx, by, bz], size: [bw, bh, bd] } = blanket.block
+    const makingBed = amount(2)
+    place(blanket, [bx + 0.08 * (1 - makingBed), by - 0.048 * makingBed, bz - 0.04 * makingBed], [bw, bh - 0.075 * makingBed, bd + 0.15 * makingBed])
+    quat.fromAxisAngle(rotation, axisY, 0.15 * (1 - makingBed))
+    world.set(blanket.entity, Transform, { quat: Array.from(rotation) }).unwrap()
+    const wardrobe = props.get(openingProps.wardrobe)!
+    const { center: [wx, wy, wz], size: [, , width] } = wardrobe.block
+    const swing = state.active === 0 ? Math.sin(Math.PI * amount(0)) * 1.05 : 0
+    quat.fromAxisAngle(rotation, axisY, swing)
+    world.set(wardrobe.entity, Transform, { pos: [wx + width / 2 * Math.sin(swing), wy, wz - width / 2 * (1 - Math.cos(swing))], quat: Array.from(rotation) }).unwrap()
+    const water = props.get(openingProps.water)!
+    place(water, state.active === 1 ? water.block.center : hidden)
+  }
+}

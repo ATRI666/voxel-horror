@@ -32,3 +32,11 @@ shipped unchanged in the Web ZIP. Keep credentials and private URLs out of it.
 - Actual: On one automatic reload, the game displayed `ScriptResourceError: startup resource failed to load` after its automatic recovery. `detail.source` was blank for both the first failure and the retry. The cause of the resource failure is unconfirmed.
 - Evidence: The same preview session and build loaded after a manual top-level refresh, with the game producing frames and all five preview startup checks passing.
 - Status: workaround. Refreshing the preview page after the rebuild completed recovered the session.
+
+### 2026-12-02 — GLB scene joint resolution picks a same-named mesh before the bone
+
+- Scope: ForgeAX 0.5.0 GLB scene and skin runtime.
+- Reproduction: Instantiate a skinned GLB with a mesh node and a joint both named `Head` in the same scene.
+- Expected: The skin resolves the imported joint identity to the bone node.
+- Actual: The runtime warns `same-name sibling` and chooses the first matching node inside the scene.
+- Status: workaround. The game's Sister runtime copy names the mesh node `HeadMesh` and retains the original `Head` bone and skin data.
