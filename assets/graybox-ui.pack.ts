@@ -231,12 +231,40 @@ export const guide: Plugin = {
       }
       // The scream is played through a plain element so it never depends on the
       // engine's audio host being up, and so its exact start frame is ours.
-      let scream: HTMLAudioElement | null = null
+      // It is built and buffered at mount: decoding 350 kB of base64 takes long
+      // enough on the first play() that the attack used to land after the hit.
+      const scream = new Audio(`data:audio/wav;base64,${rushScareAudioBase64}`)
+      scream.preload = 'auto'
+      scream.volume = 1
+      // Browsers only allow playback after a gesture, so unlock it on the first
+      // one: a silent run costs nothing and leaves the element able to start on
+      // the cue frame itself.
+      const unlockScream = () => {
+        scream.muted = true
+        void scream
+          .play()
+          .then(() => {
+            scream.pause()
+            scream.currentTime = 0
+            scream.muted = false
+          })
+          .catch(() => {
+            scream.muted = false
+          })
+        window.removeEventListener('pointerdown', unlockScream)
+        window.removeEventListener('keydown', unlockScream)
+      }
+      window.addEventListener('pointerdown', unlockScream, { once: true })
+      window.addEventListener('keydown', unlockScream, { once: true })
+      yield () => {
+        window.removeEventListener('pointerdown', unlockScream)
+        window.removeEventListener('keydown', unlockScream)
+        scream.pause()
+      }
       const playScream = () => {
         try {
-          scream ??= new Audio(`data:audio/wav;base64,${rushScareAudioBase64}`)
           scream.currentTime = 0
-          scream.volume = 1
+          scream.muted = false
           void scream.play()
         } catch {
           // Autoplay refusal is not worth breaking the take over.

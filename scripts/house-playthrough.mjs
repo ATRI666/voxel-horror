@@ -247,15 +247,20 @@ export default async function housePlaythrough(play) {
     await play.screenshot('house-front-door-open')
     assert(doorway.voidClip?.startsWith('polygon('), 'the doorway should be cut open by now')
     assert.equal(doorway.swallowOpacity, '0', 'nothing is blacked out before she rushes')
-    // She steps out of it, still a black cut-out, then covers the lens whole: the
-    // frame goes black because she is in front of it, not because a layer faded in.
-    await play.waitFor(s => s.scareTime > 2.24, options)
-    const rush = await play.page.evaluate(() => {
+    // She steps out of it, still a black cut-out, then lunges: the frame is gone
+    // the instant after the lunge starts, and it is she who fills it.
+    await play.waitFor(s => s.scareTime > 2.27, options)
+    const landed = await play.page.evaluate(() => {
       const figure = document.querySelector('[data-scare-figure]')
-      return figure === null ? null : Number.parseFloat(figure.style.width)
+      const swallow = document.querySelector('[data-scare-swallow]')
+      return {
+        width: figure === null ? null : Number.parseFloat(figure.style.width),
+        swallowOpacity: swallow === null ? null : swallow.style.opacity,
+      }
     })
     await play.screenshot('house-front-door-scare-rush')
-    assert(rush !== null && rush > 100, `she should span the frame on contact, got ${rush}`)
+    assert(landed.width !== null && landed.width > 100, `she should span the frame on contact, got ${landed.width}`)
+    assert.equal(landed.swallowOpacity, '1', 'the frame must be sealed the frame she lands')
     await play.waitFor(s => s.housePhase === 'blackout', options)
     await play.screenshot('house-scare-blackout')
     await play.waitFor(s => s.housePhase === 'complete', options)

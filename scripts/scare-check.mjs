@@ -35,8 +35,10 @@ assert.equal(scareCue.rushEnd, scareCue.emergeEnd + rush)
 assert.equal(scareCue.impactEnd, scareCue.rushEnd + impact)
 assert.equal(scareCue.fadeEnd, scareCue.impactEnd + fade)
 assert.equal(scareCue.holdEnd, scareCue.fadeEnd + hold)
-assert.equal(scareCue.screamStart, scareCue.emergeEnd - scareShape.screamLead)
-assert(scareCue.screamStart < scareCue.emergeEnd)
+assert.equal(scareCue.screamStart, scareCue.sealEnd - scareShape.screamLead)
+// The attack lands while the frame is going black, not in the clear before it.
+assert(scareCue.screamStart > scareCue.sealStart)
+assert(scareCue.screamStart < scareCue.sealEnd)
 // The black must outlast the scream: its tail rings out inside the hold.
 assert(scareCue.screamStart + scareShape.screamSeconds <= scareCue.holdEnd)
 assert(scareCue.screamStart + scareShape.screamSeconds > scareCue.fadeEnd)
@@ -116,27 +118,32 @@ const pressedQuad = silhouetteQuad(setup, scareCue.impactEnd - 1e-6)
 assert(pressedQuad.width > landedQuad.width)
 assert(pressedQuad.left < 0 && pressedQuad.left + pressedQuad.width > 100)
 
-// --- black keeps out of the way until she lands, then seals the frame -------
+// --- the black arrives with the lunge, not a beat after it -----------------
 assert.equal(blackoutAt(0), 0)
 assert.equal(blackoutAt(scareCue.emergeEnd), 0)
-assert.equal(blackoutAt(scareCue.rushEnd - 1e-6), 0)
-const justLanded = blackoutAt(scareCue.rushEnd + 1e-6)
-assert(justLanded > 0 && justLanded < 0.01)
-// Sealed by the time the shake stops, so nothing lit survives the impact.
+assert.equal(blackoutAt(scareCue.sealStart - 1e-6), 0)
+// Already going before she reaches the lens: the frame is not waiting for her.
+const midRush = blackoutAt((scareCue.sealStart + scareCue.sealEnd) / 2)
+assert(midRush > 0.2 && midRush < 0.8)
+// Sealed on the exact frame she lands, so nothing lit survives the contact.
+assert.equal(blackoutAt(scareCue.sealEnd), 1)
+assert.equal(blackoutAt(scareCue.rushEnd), 1)
 assert.equal(blackoutAt(scareCue.impactEnd), 1)
 assert.equal(blackoutAt(scareCue.fadeEnd), 1)
 assert.equal(blackoutAt(scareCue.total), 1)
+// The whole turn-to-black fits inside the rush, so it reads as instantaneous.
+assert(scareCue.sealEnd - scareCue.sealStart <= scareTimeline.rush)
+assert(scareCue.sealEnd - scareCue.sealStart < 0.1)
 // Monotonic, and it is an opacity rather than a growing disc.
 for (let i = 1; i <= 20; i++) {
-  const a = scareCue.rushEnd + (i - 1) * (scareCue.impactEnd - scareCue.rushEnd) / 20
-  const b = scareCue.rushEnd + i * (scareCue.impactEnd - scareCue.rushEnd) / 20
+  const a = scareCue.sealStart + (i - 1) * (scareCue.sealEnd - scareCue.sealStart) / 20
+  const b = scareCue.sealStart + i * (scareCue.sealEnd - scareCue.sealStart) / 20
   assert(blackoutAt(b) >= blackoutAt(a))
 }
-// She is what turns the screen black, not the layer: on contact she is already
-// wider than the frame on her own, with the layer still fully clear.
+// She is what turns the screen black, not the layer: when the frame is sealed
+// she is already wider than the picture on her own.
 const contact = silhouetteQuad(setup, scareCue.rushEnd)
 assert(contact.width > 100 && contact.left < 0 && contact.left + contact.width > 100)
-assert.equal(blackoutAt(scareCue.rushEnd), 0)
 
 // --- the overlay frame is serialisable and phase-correct ------------------
 for (const time of [0, scareCue.doorEnd, scareCue.emergeEnd, scareCue.rushEnd, scareCue.impactEnd, scareCue.fadeEnd, scareCue.total]) {

@@ -38,8 +38,8 @@ export const scareShape = {
   doorAngle: (106 * Math.PI) / 180,
   /** How far she steps out of the doorway while fading in, in metres. */
   emergeStep: 0.12,
-  /** The scream starts this long before the rush commits. */
-  screamLead: 0.09,
+  /** The scream's attack lands this long before the frame slams black. */
+  screamLead: 0.06,
   /** Length of the scream asset. */
   screamSeconds: 3.02,
   /** Silhouette height in metres: exactly the player's standing height. */
@@ -63,6 +63,12 @@ export const scareShape = {
   /** Hard shake amplitude at the moment of contact, in metres / radians. */
   shakeOffset: 0.055,
   shakeRoll: (1.7 * Math.PI) / 180,
+  /**
+   * Fraction of the rush that plays in the clear before the frame starts to go.
+   * Anything more and the black is visibly late; anything less and the lunge is
+   * never seen at all.
+   */
+  settlePoint: 0.35,
 } as const
 
 const halfFrameHeight = Math.tan(cameraFieldOfView / 2)
@@ -94,6 +100,14 @@ const impactEnd = rushEnd + t.impact
 const fadeEnd = impactEnd + t.fade
 const holdEnd = fadeEnd + t.hold
 
+/**
+ * The instant the frame is sealed: the far end of the rush, so the black lands on
+ * the very frame she reaches the lens rather than a beat after it.
+ */
+const sealEnd = rushEnd
+/** Where in the rush the clear picture gives way to the black. */
+const sealStart = emergeEnd + t.rush * scareShape.settlePoint
+
 /** Absolute seconds into the take for each beat. */
 export const scareCue = {
   turnStart,
@@ -105,8 +119,11 @@ export const scareCue = {
   impactEnd,
   fadeEnd,
   holdEnd,
-  /** The scream drops in just before she commits to the rush. */
-  screamStart: emergeEnd - scareShape.screamLead,
+  /** The frame starts going here, and is fully black at `sealEnd`. */
+  sealStart,
+  sealEnd,
+  /** The scream's attack lands just before the frame seals, on the lunge. */
+  screamStart: sealEnd - scareShape.screamLead,
   /** Total length of the take. */
   total: holdEnd,
 } as const
@@ -257,15 +274,15 @@ export function shakeAt(time: number): Shake {
 /**
  * Opacity of the black the take ends on.
  *
- * The rush already slams her outline past every edge of the frame, so all this
- * layer does is crush out the last slivers of corridor beside her head — and it
- * does that *during* the impact, so the frame is sealed the instant she hits the
- * lens rather than easing in afterwards. It is an opacity, not a growing disc:
- * the black arrives with her body, not from the middle of the screen.
+ * She covers the frame on her own, but the frame must not wait for her: the
+ * black takes over *inside* the rush, so the last third of the lunge is already
+ * going, and the frame is sealed on the exact frame she reaches the lens instead
+ * of a beat later. It is an opacity, not a growing disc — the black arrives with
+ * her body, from the whole frame, not from the middle of the screen.
  */
 export function blackoutAt(time: number): number {
-  if (time < rushEnd) return 0
-  if (time < impactEnd) return easeInOut((time - rushEnd) / t.impact)
+  if (time < sealStart) return 0
+  if (time < sealEnd) return easeInOut((time - sealStart) / (sealEnd - sealStart))
   return 1
 }
 
