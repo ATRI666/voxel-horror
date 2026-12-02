@@ -1,12 +1,14 @@
 import type { EntityHandle, World } from '@forgeax/engine/ecs'
 import { quat } from '@forgeax/engine/math'
 import { Skin } from '@forgeax/engine/skinning'
-import { PointLight } from '@forgeax/engine/render'
+import { Camera, Fog, PointLight, SpotLight } from '@forgeax/engine/render'
 import { Name, Transform } from '@forgeax/engine/scene'
 import type { Block, Player, Vec3 } from '../../src/graybox.ts'
-import { houseDecor, openingObstacles } from '../../src/house-blockout.ts'
-import { bedroomDoor, chores, openingDoorAngle, openingProps, sisterPose, windowLight } from '../../src/opening.ts'
+import { bedroomDecor, houseDecor, openingObstacles } from '../../src/house-blockout.ts'
+import { bedroomDoorLocal, bedroomHallFrame, bedroomPoint, bedroomWindowProgress, chores, openingDoorAngle, openingProps, sisterPose } from '../../src/opening.ts'
+import { bedroomCurtains, bedroomDaylight, bedroomExterior, bedroomSash, bedroomSun, curtainHomes, sashHome, windowOpeningFor } from './bedroom.ts'
 
+export const outsideBedroomScenery = 'outside-bedroom'
 export const sisterSceneGuid = '01a236b7-3004-7d13-bc43-ab28ad9879bc'
 export const sisterActor = 'house-promise-sister'
 const hidden: Vec3 = [0, -50, 0]
@@ -15,10 +17,22 @@ const axisZ: Vec3 = [0, 0, 1]
 
 export function openingScene(world: World, resolve: (id: string) => EntityHandle, sisterRoot: EntityHandle) {
   const actor = resolve(sisterActor)
-  const door = resolve(bedroomDoor.id)
-  const daylight = resolve(windowLight)
+  const door = resolve(bedroomDoorLocal.id)
+  const daylight = resolve(bedroomDaylight)
+  const sun = resolve(bedroomSun)
+  const sash = resolve(bedroomSash)
+  const curtains = bedroomCurtains.map(resolve)
+  const fog = resolve('fog')
+  const camera = resolve('camera')
+  const house = resolve(outsideBedroomScenery)
+  const exterior = resolve(bedroomExterior)
+  let breezeTime = 0
+  let lastWindow = -1
+  let lastMorning: boolean | undefined
+  let lastInsideBedroom: boolean | undefined
+  let lastShowHouse: boolean | undefined
   const props = new Map(Object.values(openingProps).map(id => {
-    const block = houseDecor.find(prop => prop.id === id)!
+    const block = bedroomDecor.find(prop => prop.id === id)!
     return [id, { block, entity: resolve(id) }]
   }))
   const wreckage = [...openingObstacles, ...houseDecor.filter(prop => prop.id.startsWith('house-promise-hall-'))].map(block => ({ block, entity: resolve(block.id) }))
@@ -49,7 +63,7 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
   const place = (entry: { block: Block; entity: EntityHandle }, pos: Vec3, scale = entry.block.size) => {
     world.set(entry.entity, Transform, { pos, scale }).unwrap()
   }
-  return (player: Player) => {
+  return (player: Player, elapsed = 0) => {
     const state = player.opening
     if (!state) return
     const pose = sisterPose(state, player)
@@ -74,8 +88,8 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
 
     const angle = openingDoorAngle(state)
     if (angle !== lastDoor) {
-      const [x, y, z] = bedroomDoor.center
-      const half = bedroomDoor.size[2] / 2
+      const [x, y, z] = bedroomDoorLocal.center
+      const half = bedroomDoorLocal.size[2] / 2
       const turned = (centerX: number, centerY: number, centerZ: number) => {
         const dz = centerZ - (z - half)
         return [x + (centerX - x) * Math.cos(angle) + dz * Math.sin(angle), centerY,
@@ -96,6 +110,40 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
       }
       lastWreckage = revealed
     }
+    const [windowX] = bedroomPoint([0, 0, 5])
+    const insideBedroom = player.z < bedroomHallFrame[2] && player.x < windowX + 0.1
+    // The street shares the window sightline with parts of the farther house. The door and bedroom are always drawn.
+    const lookingOutWindow = player.x > windowX - 1.45 && Math.sin(player.yaw) > 0.25
+    const showHouse = !insideBedroom || (angle > 0.02 && !lookingOutWindow)
+    if (showHouse !== lastShowHouse) {
+      world.set(house, Transform, { pos: showHouse ? [0, 0, 0] : hidden }).unwrap()
+      lastShowHouse = showHouse
+    }
+    if (insideBedroom !== lastInsideBedroom) {
+      world.set(exterior, Transform, { pos: insideBedroom ? [0, 0, 0] : hidden }).unwrap()
+      lastInsideBedroom = insideBedroom
+    }
+    const morning = !revealed && insideBedroom
+    if (morning !== lastMorning) {
+      world.set(fog, Fog, morning ? { color: [0.39, 0.52, 0.69], density: 0.011 } : { color: [0.012, 0.016, 0.024], density: 0.036 }).unwrap()
+      world.set(camera, Camera, { clearColor: morning ? [0.34, 0.54, 0.79, 1] : [0.012, 0.016, 0.024, 1] }).unwrap()
+      lastMorning = morning
+    }
+    if (morning) breezeTime += elapsed
+    const windowAmount = bedroomWindowProgress(state)
+    const frame = windowOpeningFor(windowAmount)
+    if (windowAmount !== lastWindow) {
+      world.set(sash, Transform, { pos: [sashHome[0] + frame.slide, sashHome[1], sashHome[2]] }).unwrap()
+      world.set(daylight, PointLight, { intensity: frame.fill }).unwrap()
+      world.set(sun, SpotLight, { intensity: frame.sun }).unwrap()
+      lastWindow = windowAmount
+    }
+    if (morning || elapsed === 0) for (const [i, entity] of curtains.entries()) {
+      const [x, y, z] = curtainHomes[i]!
+      const sway = Math.sin(breezeTime * 1.57 + i * 1.9) * frame.sway + Math.sin(breezeTime * 0.8 + i) * frame.sway * 0.22
+      quat.fromEuler(rotation, sway, sway * 0.24, (i === 0 ? 1 : -1) * sway * 0.45, 'XYZ')
+      world.set(entity, Transform, { pos: [x, y, z], quat: Array.from(rotation), scale: [frame.curtainWidth, 1, 1] }).unwrap()
+    }
     const propKey = `${state.completed}/${state.active}/${state.elapsed}`
     if (propKey === lastProps) return
     lastProps = propKey
@@ -103,13 +151,6 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
       const t = state.completed & (1 << task) ? 1 : state.active === task ? Math.min(1, state.elapsed / chores[task]!.seconds) : 0
       return t * t * (3 - 2 * t)
     }
-    const curtains = amount(3)
-    for (const [id, side] of [[openingProps.curtainLeft, -1], [openingProps.curtainRight, 1]] as const) {
-      const entry = props.get(id)!
-      const { center: [x, y, z], size: [width, height, depth] } = entry.block
-      place(entry, [x + side * 0.59 * curtains, y, z], [width * (1 - 0.66 * curtains), height, depth])
-    }
-    world.set(daylight, PointLight, { intensity: 1.2 + curtains * 34 }).unwrap()
     const blanket = props.get(openingProps.blanket)!
     const { center: [bx, by, bz], size: [bw, bh, bd] } = blanket.block
     const makingBed = amount(2)

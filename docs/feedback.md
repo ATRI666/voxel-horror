@@ -22,7 +22,7 @@ shipped unchanged in the Web ZIP. Keep credentials and private URLs out of it.
 - Expected: Both material sources load and the graybox plugin starts.
 - Actual: `material-artifact-conflict` during `prepareSourcePrograms` prevents scene loading. The reported dimension is `param-schema`, with identical existing and incoming digests.
 - Evidence: specialization key `sha256:ba096d6673752015651d5559d801bb4288061f49111e9da75f785476e155b908`.
-- Status: workaround. The graybox uses its own authored surface module and parameter schema. The same imported GLB and graybox then load together, and the browser renders the first game frame.
+- Status: workaround. The graybox uses its own authored surface module and parameter schema. The same imported GLB and graybox then load together, and the browser renders the first game frame. The conflict also recurred with stock Standard bedroom finishes in the opening scene. The bedroom now uses its own authored surface module.
 
 ### 2026-12-02 — Startup diagnostics omit the failing script after a preview rebuild
 

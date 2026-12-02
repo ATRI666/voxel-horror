@@ -8,13 +8,14 @@ import { quat } from '@forgeax/engine/math'
 import { AssetGuid } from '@forgeax/engine/pack/guid'
 import { definePack, definePackageId } from '@forgeax/engine/pack/source'
 import type { Plugin } from '@forgeax/engine/plugin'
-import { ANTIALIAS_FXAA, Camera, DirectionalLight, DirectionalShadowFilterValue, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, perspective, PointLight, ShadowParticipation, Skylight, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render'
+import { ANTIALIAS_FXAA, Camera, DirectionalLight, DirectionalShadowFilterValue, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, perspective, PointLight, ShadowParticipation, Skylight, SpotLight, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render'
 import { ChildOf, Name, PROPAGATE_TRANSFORMS_SYSTEM, readPresentationWorldMatrix, sceneEntity, Transform, worldDespawnScene, worldResolveSceneEntity } from '@forgeax/engine/scene'
 import { ok, RenderQueue, type SceneAsset, type SceneEntity } from '@forgeax/engine/types'
-import { blocks, crawlAnimationAt, defaultLookSensitivity, door, houseInteraction, lookSettingsChannel, mantleReachEnd, maxLookSensitivity, minLookSensitivity, standingHeight, startGamePlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
-import { frontDoor, houseChannel, houseDecor, houseEntrance, houseLights, openingObstacles, sisterDoor } from '../src/house-blockout.ts'
-import { bedroomDoor, cutsPlayerControl, openingCamera, openingChannel, openingSpawn, openingView } from '../src/opening.ts'
-import { openingScene, sisterActor, sisterSceneGuid } from './opening/opening-scene.ts'
+import { crawlAnimationAt, defaultLookSensitivity, houseInteraction, lookSettingsChannel, mantleReachEnd, maxLookSensitivity, minLookSensitivity, standingHeight, startGamePlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
+import { bedroomBlocks, bedroomDecor, frontDoor, houseBlocks, houseChannel, houseDecor, houseLights, openingObstacles, sisterDoor } from '../src/house-blockout.ts'
+import { bedroomDirection, bedroomDoorLocal, bedroomPoint, cutsPlayerControl, openingCamera, openingChannel, openingSpawn, openingProps, openingView, windowLight } from '../src/opening.ts'
+import { bedroomMaterials, bedroomMeshes, bedroomResurfaced, bedroomRoot, bedroomSceneEntities, bedroomSun, bedroomWallCollider } from './opening/bedroom.ts'
+import { openingScene, outsideBedroomScenery, sisterActor, sisterSceneGuid } from './opening/opening-scene.ts'
 import { doorSwingAt, makeScareSetup, scareCamera, scareChannel, scareDoor, scareOverlay, type Look, type ScareSetup } from '../src/scare.ts'
 import { assetGuid, PACKAGE_IDS } from './shared/asset-refs.ts'
 
@@ -58,10 +59,6 @@ const surfaces = {
   vault: [0.34, 0.24, 0.16, 1],
   climb: [0.20, 0.35, 0.29, 1],
 } as const
-const testFloorTints = [
-  [0.25, 0.25, 0.23, 1],
-  [0.22, 0.23, 0.22, 1],
-] as const
 const houseSurfaces = {
   floor: [0.30, 0.31, 0.33, 1],
   wall: [0.58, 0.58, 0.56, 1],
@@ -104,11 +101,10 @@ const surfaceMaterialGuid = (block: Block) => {
 type LampTuning = { readonly color?: Vec3, readonly intensity?: number, readonly range?: number, readonly decay?: number }
 const houseLampTuning: Record<string, LampTuning> = {
   'house-link-light': { color: [0.72, 0.78, 0.94], intensity: 6.5, range: 7 },
-  'house-2f-bedroom-light': { color: [1, 0.66, 0.34], intensity: 12, range: 8.5 },
-  'house-2f-bedroom-bed-light': { color: [1, 0.62, 0.3], intensity: 11, range: 8.5 },
-  'house-2f-bedroom-wardrobe-light': { color: [0.95, 0.62, 0.3], intensity: 9.5, range: 8 },
-  'house-2f-bedroom-passage-light': { color: [0.85, 0.72, 0.56], intensity: 8.5, range: 7.5 },
-  'house-2f-bedroom-ensuite-light': { color: [0.58, 0.78, 0.9], intensity: 10, range: 8 },
+  'house-2f-bedroom-light': { color: [1, 0.80, 0.63], intensity: 3.8, range: 6.2 },
+  'house-2f-bedroom-bed-light': { color: [1, 0.88, 0.77], intensity: 3.7, range: 6.4 },
+  'house-2f-bedroom-wardrobe-light': { color: [1, 0.89, 0.78], intensity: 3.4, range: 5.8 },
+  'house-2f-bedroom-ensuite-light': { color: [1, 0.91, 0.78], intensity: 9, range: 5.5 },
   'house-2f-hall-west-light': { color: [0.95, 0.68, 0.42], intensity: 8.5, range: 7.5 },
   'house-2f-hall-east-light': { color: [0.76, 0.82, 0.94], intensity: 8, range: 7.5 },
   'house-2f-study-light': { color: [1, 0.64, 0.32], intensity: 9, range: 8 },
@@ -162,13 +158,8 @@ const Y90: readonly [number, number, number, number] = [0, Math.SQRT1_2, 0, Math
 const Y180: readonly [number, number, number, number] = [0, 1, 0, 0]
 
 const HERO_PROP_OVERRIDES: Record<string, HeroPropOverride> = {
-  door: { mesh: HERO_MESH_GUIDS.PropDoorMain },
-  'house-link-door': { mesh: HERO_MESH_GUIDS.PropDoorMain, scale: [1.28 / 1.5, 2.16 / 2.2, 0.16 / 0.22] },
   'house-2f-sister-door': { mesh: HERO_MESH_GUIDS.PropDoorMain, scale: [0.98 / 1.5, 2.16 / 2.2, 0.16 / 0.22] },
   'house-1f-front-door': { mesh: HERO_MESH_GUIDS.PropDoorMain, quat: Y90, scale: [1.1 / 1.5, 2.16 / 2.2, 0.16 / 0.22] },
-  'practice-platform': { mesh: HERO_MESH_GUIDS.PropClimbCrate },
-  'high-platform': { mesh: HERO_MESH_GUIDS.PropClimbCrate, scale: [1, 1.34 / 1.14, 1.18 / 1.12] },
-  'low-barrier': { mesh: HERO_MESH_GUIDS.PropVaultChest },
   'house-1f-living-vault': { mesh: HERO_MESH_GUIDS.PropVaultChest, quat: Y90, scale: [2.69 / 1.36, 0.65 / 0.86, 0.51 / 0.48] },
   'house-1f-kitchen-climb': { mesh: HERO_MESH_GUIDS.PropClimbCrate, quat: Y90, scale: [2.93 / 1.36, 1.23 / 1.14, 0.92 / 1.12] },
   'house-2f-bedroom-bed-base': { mesh: HERO_MESH_GUIDS.PropBedBase },
@@ -179,8 +170,8 @@ const HERO_PROP_OVERRIDES: Record<string, HeroPropOverride> = {
   'house-2f-bedroom-desk-top': { mesh: HERO_MESH_GUIDS.PropBedroomDeskTop },
   'house-2f-bedroom-desk-left': { mesh: HERO_MESH_GUIDS.PropBedroomDeskLeg },
   'house-2f-bedroom-desk-right': { mesh: HERO_MESH_GUIDS.PropBedroomDeskLeg },
-  'house-2f-bedroom-ensuite-vanity': { mesh: HERO_MESH_GUIDS.PropVanity },
-  'house-2f-bedroom-ensuite-basin': { mesh: HERO_MESH_GUIDS.PropBasin },
+  'house-2f-bedroom-ensuite-vanity': { mesh: HERO_MESH_GUIDS.PropVanity, quat: [0, 1, 0, 0] },
+  'house-2f-bedroom-ensuite-basin': { mesh: HERO_MESH_GUIDS.PropBasin, quat: [0, 1, 0, 0] },
   'house-2f-bedroom-ensuite-toilet': { mesh: HERO_MESH_GUIDS.PropToiletBowl },
   'house-2f-bedroom-ensuite-cistern': { mesh: HERO_MESH_GUIDS.PropToiletCistern },
   'house-2f-study-desk': { mesh: HERO_MESH_GUIDS.PropStudyDesk },
@@ -202,6 +193,9 @@ const HERO_PROP_OVERRIDES: Record<string, HeroPropOverride> = {
 }
 
 function box(block: Block, surface: string = block.id.startsWith('house-') ? `house-${block.surface}` : block.surface): SceneEntity {
+  if (block.id === openingProps.blanket) {
+    return { components: { Name: { value: block.id }, Transform: { pos: block.center, scale: block.size } } }
+  }
   const hero = HERO_PROP_OVERRIDES[block.id]
   if (hero !== undefined) {
     // Keep frontEntity as a clean unrotated Transform root so the scare door-swing animation
@@ -262,12 +256,31 @@ function cameraEye({ x, y, z, yaw, pitch, height }: Player, bob: number, forward
 
 function makeScene(): SceneAsset {
   const entities: Record<string, SceneEntity> = Object.fromEntries(
-    [...blocks, door, houseEntrance, sisterDoor, frontDoor, bedroomDoor, ...houseDecor, ...openingObstacles].map(block => [block.id, box(block)]),
+    [...houseBlocks, sisterDoor, frontDoor, ...houseDecor, ...openingObstacles]
+      .filter(block => !block.id.startsWith('house-link-') && !block.id.includes('-collider') && !bedroomResurfaced(block.id))
+      .map(block => [block.id, box(block)]),
   )
   for (const [id, pos, color, intensity] of houseLights) {
     const tuned = houseLampTuning[id]
     entities[id] = lamp(id, pos, tuned?.color ?? color, tuned?.intensity ?? intensity, tuned?.range ?? 7.5, tuned?.decay ?? 1.65)
   }
+  entities[outsideBedroomScenery] = { components: { Name: { value: outsideBedroomScenery }, Transform: {} } }
+  for (const [id, entity] of Object.entries(entities)) {
+    if (id === windowLight || id.startsWith('house-2f-bedroom-')) continue
+    if (id.startsWith('house-')) entities[id] = { components: { ...entity.components, ChildOf: { parent: outsideBedroomScenery } } }
+  }
+  Object.assign(entities, bedroomSceneEntities(guidText))
+  for (const block of [...bedroomBlocks, ...bedroomDecor, bedroomDoorLocal]) {
+    if (block.id === bedroomWallCollider || block.id.includes('-collider') || bedroomResurfaced(block.id)) continue
+    const entity = box(block)
+    entities[block.id] = { components: { ...entity.components, ChildOf: { parent: bedroomRoot } } }
+  }
+  entities[bedroomSun] = { components: {
+    Name: { value: bedroomSun },
+    Transform: { pos: bedroomPoint([-10.98, 2.99, 3.39]) },
+    SpotLight: { direction: bedroomDirection([0.46, -0.45, 0.77]), color: [1, 0.80, 0.55], intensity: 21, range: 9.2, innerConeDeg: 22, outerConeDeg: 38, castShadow: true },
+  } }
+  entities['bedroom-desk-lamp'] = lamp('Bedroom desk lamp', bedroomPoint([-6.65, 1.16, 6.84]), [1, 0.82, 0.57], 1.1, 1.1)
   const frontLeaf = HERO_PROP_OVERRIDES[frontDoor.id]
   if (frontLeaf !== undefined) {
     entities[`${frontDoor.id}-leaf`] = { components: {
@@ -283,8 +296,7 @@ function makeScene(): SceneAsset {
       ShadowParticipation: { cast: true, receive: true },
     } }
   }
-  entities['house-2f-bedroom-moon-spill'] = lamp('Bedroom window moonlight', [-3.0, 1.85, 6.2], [0.44, 0.6, 0.92], 4.5, 5.8, 1.6)
-  entities['house-2f-bedroom-lamp-accent'] = lamp('Bedroom bedside accent', [-7.2, 0.95, 5.95], [1, 0.56, 0.24], 5, 5.2, 1.6)
+  entities['house-2f-bedroom-lamp-accent'] = lamp('Bedroom bedside accent', bedroomPoint([-12.9, 0.95, 5.95]), [1, 0.74, 0.53], 2.4, 4.1, 1.6)
   entities['house-1f-living-sofa-accent'] = lamp('Living room sofa accent', [-2.3, -0.65, 14.3], [1, 0.62, 0.3], 8, 7.5, 1.65)
   entities['house-1f-dining-moon-spill'] = lamp('Dining window moonlight', [-2.6, -1.1, 6.4], [0.44, 0.6, 0.92], 4.5, 5.8, 1.6)
   entities[sisterActor] = { components: { Name: { value: 'Sister' }, Transform: { pos: [0, -50, 0] } } }
@@ -308,7 +320,7 @@ function makeScene(): SceneAsset {
   } }
   entities.camera = { components: {
     Name: { value: 'First-person camera' },
-    Transform: { pos: [openingSpawn.x, 0.77, openingSpawn.z], quat: Array.from(quat.fromLookAt(quat.create(), [0, 0, 0], [Math.cos(openingSpawn.pitch), -Math.sin(openingSpawn.pitch), 0], [0, 1, 0])) },
+    Transform: { pos: [openingSpawn.x, 0.77, openingSpawn.z], quat: Array.from(quat.fromLookAt(quat.create(), [0, 0, 0], [Math.sin(openingSpawn.yaw) * Math.cos(openingSpawn.pitch), -Math.sin(openingSpawn.pitch), -Math.cos(openingSpawn.yaw) * Math.cos(openingSpawn.pitch)], [0, 1, 0])) },
     Camera: {
       ...perspective({ fov: Math.PI / 2.7, aspect: 16 / 9, near: 0.04, far: 32 }),
       tonemap: TONEMAP_ACES_FILMIC,
@@ -332,25 +344,6 @@ function makeScene(): SceneAsset {
       castShadow: true, shadowDistance: 36, shadowFilter: DirectionalShadowFilterValue.pcfSoft,
     },
   } }
-  entities.spawnlight = lamp('Spawn room light', [0.9, 2.55, 0.8], [0.96, 0.78, 0.54], 14, 8.5, 1.65)
-  entities.crawllight = lamp('Low passage light', [0, 2.42, -6.35], [1, 0.56, 0.26], 13, 8, 1.65)
-  entities.doorlight = lamp('Door light', [0, 2.55, -10.9], [1, 0.52, 0.3], 11, 7.5, 1.65)
-  entities.exitlight = lamp('Exit room light', [0, 2.6, -14.3], [0.48, 0.84, 0.78], 14, 8.5, 1.65)
-  for (let row = 0; row < 5; row++) {
-    for (let col = 0; col < 6; col++) {
-      const id = `practice-tile-${row}-${col}`
-      entities[id] = box({
-        id, surface: 'floor', center: [col - 2.5, -0.018, row - 1.15], size: [0.978, 0.04, 0.978],
-      }, `practice-floor-${(row + col) % testFloorTints.length}`)
-    }
-  }
-  entities['practice-platform-edge'] = box({
-    id: 'practice-platform-edge', surface: 'lintel', center: [1.52, 1.105, 0.882], size: [1.25, 0.065, 0.012],
-  })
-  for (let step = 2; step < 8; step++) {
-    const id = `path-marker-${step}`
-    entities[id] = box({ id, surface: 'trim', center: [-0.60, 0.009, 0.2 - 1.5 * step], size: [0.14, 0.018, 0.62] })
-  }
   return { kind: 'scene', entities }
 }
 
@@ -366,8 +359,6 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
       const root = assets.instantiate(scene, world).unwrap()
       yield () => worldDespawnScene(world, root).unwrap()
       const camera = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, 'camera')).unwrap()
-      const doorEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, door.id)).unwrap()
-      const linkEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, houseEntrance.id)).unwrap()
       const frontEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, frontDoor.id)).unwrap()
       const brotherBody = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, brotherBodyKey)).unwrap()
       const resolve = (id: string) => worldResolveSceneEntity(world, root, sceneEntity(sceneKey, id)).unwrap()
@@ -522,21 +513,16 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
             interact: pressed('interact'),
             jump: pressed('jump'),
             restart: restarting,
+            skip: pressed('skip'),
           }, elapsed, lookSensitivity)
           if (next.opening) {
-            updateOpeningScene(next)
+            updateOpeningScene(next, elapsed)
             const view = openingView(next.opening, next)
             const encoded = JSON.stringify(view)
             if (encoded !== lastOpening) {
               lastOpening = encoded
               port?.postMessage({ channel: openingChannel, view })
             }
-          }
-          if (next.doorOpen !== player.doorOpen) {
-            world.set(doorEntity, Transform, { pos: [door.center[0], door.center[1] + (next.doorOpen ? 2.2 : 0), door.center[2]] }).unwrap()
-          }
-          if (next.houseLinkOpen !== player.houseLinkOpen) {
-            world.set(linkEntity, Transform, { pos: [houseEntrance.center[0] + (next.houseLinkOpen ? 1.28 : 0), houseEntrance.center[1], houseEntrance.center[2]] }).unwrap()
           }
           const nextHint = houseInteraction(next)
           if (nextHint !== hint || next.housePhase !== player.housePhase) {
@@ -712,13 +698,12 @@ export default definePack({
   packageId,
   name: 'Voxel Horror / Graybox',
   plugins: true,
-  sceneComponents: [Camera, ChildOf, DirectionalLight, Fog, MeshFilter, MeshRenderer, Name, PointLight, ShadowParticipation, Skylight, Transform],
+  sceneComponents: [Camera, ChildOf, DirectionalLight, Fog, MeshFilter, MeshRenderer, Name, PointLight, ShadowParticipation, Skylight, SpotLight, Transform],
   build: () => {
     const cube = createBoxGeometry(1, 1, 1)
     if (!cube.ok) return cube
-    const floorColors = Object.fromEntries(testFloorTints.map((tint, index) => [`practice-floor-${index}`, tint]))
     const whiteboxColors = Object.fromEntries(Object.entries(houseSurfaces).map(([surface, tint]) => [`house-${surface}`, tint]))
-    const geometry = Object.entries({ ...surfaces, ...floorColors, ...whiteboxColors, [collarKey]: [0.095, 0.083, 0.075, 1] }).flatMap(([surface, color]) => [
+    const geometry = Object.entries({ ...surfaces, ...whiteboxColors, [collarKey]: [0.095, 0.083, 0.075, 1] }).flatMap(([surface, color]) => [
       [`material/${surface}`, Materials.standard({
         surfaceModule: 'voxel_horror::graybox_surface',
         parameters: [{ name: 'tint', type: 'color' }],
@@ -731,6 +716,8 @@ export default definePack({
     ] as const)
     return ok({
       ...Object.fromEntries(geometry),
+      ...bedroomMaterials(),
+      ...bedroomMeshes(guid),
       [headShadowMaterial]: Materials.standard({
         surfaceModule: 'voxel_horror::graybox_surface',
         parameters: [{ name: 'tint', type: 'color' }],

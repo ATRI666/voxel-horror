@@ -36,7 +36,7 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
   }
   function render() {
     if (!current) return
-    const { phase, completed, active: task, target, tip, line, notice } = current
+    const { phase, completed, active: task, target, tip, line, notice, skippable } = current
     const outdoors = phase === 'tutorial' || phase === 'explore'
     fade.style.opacity = String(current.fade)
     controls.hidden = !outdoors || phase === 'tutorial'
@@ -46,9 +46,10 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     text(subtitle, line ? `妹妹　${line}` : '')
     const hints = [`${['forward', 'left', 'backward', 'right'].map(key => labels(key as Action)).join('　')} 移动`,
       `按住 ${labels('sprint')} 奔跑`, `按 ${labels('crouch')} 下蹲，穿过横梁`, `在地面木条附近按 ${labels('jump')} 跳过碎石`,
-      `靠近断墙，按 ${labels('interact')} 攀爬`]
+      `靠近断墙，按 ${labels('jump')} 攀爬`]
     text(action, task >= 0 ? `${chores[task]!.name}中…` : target === 'door' ? `按 ${labels('interact')} 打开房门`
-      : typeof target === 'number' ? `按 ${labels('interact')} ${chores[target]!.name}` : hints[tip] ?? '')
+      : typeof target === 'number' ? `按 ${labels('interact')} ${chores[target]!.name}`
+        : skippable ? `按 ${labels('skip')} 跳过这段` : hints[tip] ?? '')
     text(toast, notice < 0 ? '' : completed === 15 ? '准备工作完成' : chores[notice]?.done ?? '')
   }
 
@@ -122,7 +123,10 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     } else if (name === 'reveal') {
       noise(ctx, 1.6, 0.21, 220)
       noise(ctx, 0.75, 0.11, 490, 0.9)
-    } else if (name === 'curtain' || name === 'cloth') noise(ctx, 1.05, 0.08, 1200)
+    } else if (name === 'window') {
+      noise(ctx, 0.18, 0.14, 520)
+      noise(ctx, 0.82, 0.08, 950, 0.14)
+    } else if (name === 'cloth') noise(ctx, 1.05, 0.08, 1200)
     else if (name === 'close') noise(ctx, 0.32, 0.16, 280)
   }
   function speak(line: string) {
@@ -147,6 +151,7 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     if (cue !== current.cue) sound(current.cue)
     cue = current.cue
     if (voice !== current.voice && current.voice >= 0) speak(current.line)
+    else if (voice !== current.voice && current.voice < 0) voices?.cancel()
     voice = current.voice
     render()
     ambienceMode()

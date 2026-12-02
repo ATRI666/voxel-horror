@@ -1,19 +1,26 @@
 import type { Block, Controls, Player, Vec3 } from './graybox.ts'
 
 export const openingChannel = 'voxel-horror/opening'
-export const bedroomDoor: Block = { id: 'house-promise-door', center: [-4, 1.08, 8.2], size: [0.14, 2.16, 1.25], surface: 'door' }
-export const openingSpawn = { x: -8.07, z: 5.99, yaw: Math.PI / 2, pitch: -0.26 }
-export const bedside: Vec3 = [-6.82, 0, 6.15]
-const hall: Vec3 = [-3.25, 0, 8.2]
-const threshold: Vec3 = [-4, 0, 8.2]
-const center: Vec3 = [-6.05, 0, 7.8]
-const standingSpot: Vec3 = [-7, 0, 6.55]
+// Keep authored bedroom, ensuite and street coordinates in the same local space.
+export const bedroomDoorLocal: Block = { id: 'house-promise-door', center: [-6, 1.08, 8.1025], size: [0.14, 2.16, 1.2], surface: 'door' }
+export const bedroomHallFrame = [-1.65, 0, 9] as const
+export const bedroomYaw = Math.PI / 2
+export const bedroomDirection = ([x, y, z]: Vec3): Vec3 => [-z, y, x]
+export const bedroomPoint = ([x, y, z]: Vec3): Vec3 => [bedroomHallFrame[0] + bedroomDoorLocal.center[2] - z, y, bedroomHallFrame[2] + x - bedroomDoorLocal.center[0]]
+export const bedroomDoor: Block = { ...bedroomDoorLocal, center: bedroomPoint(bedroomDoorLocal.center), size: [bedroomDoorLocal.size[2], bedroomDoorLocal.size[1], bedroomDoorLocal.size[0]] }
+const [wakeX, , wakeZ] = bedroomPoint([-12.02, 0, 5.99])
+export const openingSpawn = { x: wakeX, z: wakeZ, yaw: Math.PI / 2 + bedroomYaw, pitch: -0.26 }
+export const bedside = bedroomPoint([-10.84, 0, 6.15])
+const threshold = bedroomPoint([bedroomDoorLocal.center[0], 0, bedroomDoorLocal.center[2]])
+const hall = bedroomPoint([bedroomDoorLocal.center[0] + 1.05, 0, bedroomDoorLocal.center[2]])
+const center = bedroomPoint([-9.1, 0, 7.8])
+const standingSpot = bedroomPoint([-10.79, 0, 6.55])
 
 export const chores = [
-  { name: '更换衣服', done: '已更换衣服', at: [-13.28, 1.2, 7.38], seconds: 2.2 },
-  { name: '洗漱', done: '洗漱完成', at: [-11.1, 0.93, 10.88], seconds: 3.4 },
-  { name: '整理床铺', done: '床铺已整理', at: [-7.35, 0.56, 6.92], seconds: 2.3 },
-  { name: '拉开窗帘', done: '窗帘已拉开', at: [-10.1, 1.66, 5.14], seconds: 1.75 },
+  { name: '更换衣服', done: '已更换衣服', at: bedroomPoint([-13.28, 1.2, 8.93]), seconds: 2.2 },
+  { name: '洗漱', done: '洗漱完成', at: bedroomPoint([-8.25, 0.93, 13.32]), seconds: 3.4 },
+  { name: '整理床铺', done: '床铺已整理', at: bedroomPoint([-11.30, 0.56, 6.92]), seconds: 2.3 },
+  { name: '打开窗户', done: '窗户已打开', at: bedroomPoint([-10.1, 1.66, 5.14]), seconds: 1.75 },
 ] as const satisfies readonly { name: string, done: string, at: Vec3, seconds: number }[]
 
 const wakeLines = [
@@ -41,10 +48,24 @@ export const choresDone = (opening: Opening) => opening.completed === (1 << chor
 export const doorReleased = (opening: Opening) => ['reveal', 'tutorial', 'explore'].includes(opening.phase)
 export const cutsPlayerControl = (opening: Opening) => ['wake', 'rise', 'reminder'].includes(opening.phase) ||
   (opening.phase === 'reveal' && opening.time < 1.8) || opening.active >= 0
+
+/** The two Sister takes that pin the camera. The skip key ends them at once. */
+export const skippableTake = (opening: Opening) =>
+  (opening.phase === 'wake' && opening.time >= 2.4) || opening.phase === 'reminder'
+export function skipTake(opening: Opening): Opening {
+  if (opening.phase === 'wake') return { ...opening, phase: 'rise', time: 0 }
+  if (opening.phase === 'reminder') return { ...opening, phase: 'leave', time: 0, notice: -1 }
+  return opening
+}
 const clamp = (value: number) => Math.max(0, Math.min(1, value))
 const mix = (from: number, to: number, t: number) => from + (to - from) * t
 const ease = (t: number) => t * t * (3 - 2 * t)
 const progress = (time: number, start: number, end: number) => clamp((time - start) / (end - start))
+
+export function bedroomWindowProgress(state: Opening) {
+  if (state.completed & (1 << 3)) return 1
+  return state.active === 3 ? ease(clamp(state.elapsed / chores[3].seconds)) : 0
+}
 
 function faces(player: Player, [x, , z]: Vec3, range: number) {
   const dx = x - player.x
@@ -63,6 +84,7 @@ export function openingTarget(opening: Opening, player: Player) {
 export function advanceOpening(value: Opening, player: Player, input: Controls, delta: number): Opening {
   const state = { ...value, time: value.time + delta }
   const change = (phase: Opening['phase']): Opening => ({ ...state, phase, time: 0 })
+  if (input.skip && skippableTake(state)) return skipTake(state)
   if (state.phase === 'wake' && state.time >= 29) return change('rise')
   if (state.phase === 'rise' && state.time >= 1.2) return change('chores')
   if (state.phase === 'reminder' && state.time >= 27) return change('leave')
@@ -94,7 +116,7 @@ export function advanceTutorial(state: Opening, previous: Player, player: Player
   if (state.phase !== 'tutorial') return state
   const moved = Math.hypot(player.x - previous.x, player.z - previous.z) > 0.004
   const checks = [
-    player.x > -4 && moved,
+    player.z > bedroomHallFrame[2] && moved,
     player.x > -3.4 && player.x < 0.35 && moved && input.sprint && !input.crouch,
     player.x > 0.45 && player.x < 1.5 && player.z > 9.05 && player.z < 11.65 && player.crouchProgress > 0.85 && moved,
     previous.x < 3.28 && player.x >= 3.28 && player.z > 9.05 && player.z < 11.65 && !previous.grounded && !player.traversal,
@@ -144,7 +166,7 @@ export function sisterPose(state: Opening, player: Player) {
   const towardPlayer = Math.atan2(player.x - at[0], player.z - at[2])
   const towardBed = Math.atan2(destination[0] - threshold[0], destination[2] - threshold[2])
   const angle = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
-  const yaw = time < crossing ? -Math.PI / 2 : time < arrive ? angle(towardBed, towardPlayer, ease(progress(time, arrive - 0.45, arrive)))
+  const yaw = time < crossing ? bedroomYaw - Math.PI / 2 : time < arrive ? angle(towardBed, towardPlayer, ease(progress(time, arrive - 0.45, arrive)))
     : angle(towardPlayer, towardDoor, ease(progress(time, turn, turn + 0.42)))
   const pace = time < arrive ? (time - entering) * 11 : (time - turn - 0.42) * 11
   const strideGain = Math.max(ease(progress(time, entering, entering + 0.2)) * (1 - ease(progress(time, arrive - 0.32, arrive))),
@@ -185,10 +207,10 @@ export function openingView(state: Opening, player: Player) {
   const line = candidate && state.time < candidate[0] + 3.15 ? candidate : undefined
   const cue = state.phase === 'wake' ? (state.time > 25.7 ? 'close' : state.time > 22.42 ? 'steps-away' : state.time > 1.25 && state.time < 5.55 ? 'steps' : '')
     : state.phase === 'reminder' ? (state.time > 25.7 ? 'close' : state.time > 22.42 ? 'steps-away' : state.time >= 4.8 ? '' : state.time > 2 ? 'steps' : state.time > 0.8 ? 'knock' : 'approach')
-      : state.phase === 'reveal' ? 'reveal' : state.active >= 0 ? ['cloth', 'water', 'cloth', 'curtain'][state.active] : ''
+      : state.phase === 'reveal' ? 'reveal' : state.active >= 0 ? ['cloth', 'water', 'cloth', 'window'][state.active] : ''
   return { phase: state.phase, completed: state.completed, active: state.active, target: openingTarget(state, player),
-    tip: tutorialHint(state, player), line: line?.[1] ?? '', voice: line ? lineIndex + (state.phase === 'wake' ? 0 : 6) : -1,
-    cue, notice: state.time < 1.9 ? state.notice : -1,
+    tip: tutorialHint(state, player), windowOpen: bedroomWindowProgress(state), line: line?.[1] ?? '', voice: line ? lineIndex + (state.phase === 'wake' ? 0 : 6) : -1,
+    cue, notice: state.time < 1.9 ? state.notice : -1, skippable: skippableTake(state),
     fade: state.phase === 'wake' ? Math.round(20 * (1 - ease(progress(state.time, 0, 2.3)))) / 20
       : state.active === 0 ? Math.round(20 * Math.sin(Math.PI * clamp(state.elapsed / chores[0].seconds))) / 20 : 0 }
 }
@@ -199,6 +221,5 @@ export function openingPlayerReady(player: Player): Player {
 
 export const windowLight = 'house-promise-window-light'
 export const openingProps = {
-  curtainLeft: 'house-promise-curtain-left', curtainRight: 'house-promise-curtain-right',
   blanket: 'house-promise-blanket', wardrobe: 'house-promise-wardrobe-leaf', water: 'house-promise-water',
 } as const
