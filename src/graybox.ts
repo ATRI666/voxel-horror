@@ -1,4 +1,5 @@
 import { frontDoor, houseBlocks, houseEntrance, lowerFloor, sisterDoor, stairHeight } from './house-blockout.ts'
+import { scarePhaseAt, scareTriggerDistance, type Look } from './scare.ts'
 
 export type Vec3 = readonly [number, number, number]
 export type Block = { id: string, center: Vec3, size: Vec3, surface: 'floor' | 'wall' | 'lintel' | 'door' | 'trim' | 'vault' | 'climb' | 'furniture' | 'fixture' | 'window' | 'dark' | 'shadow' }
@@ -80,13 +81,15 @@ export type Player = {
   grounded: boolean, steppedOff: boolean, traversal: Traversal | null,
   jumpBuffer: number,
   houseLinkOpen: boolean, housePhase: HousePhase, scareTime: number,
+  /** Where the camera pointed the instant the take grabbed it. */
+  scareFrom: Look | null,
 }
 export const startPlayer = (): Player => ({
   ...spawn, y: 0, verticalSpeed: 0, airSpeedX: 0, airSpeedZ: 0,
   yaw: 0, pitch: 0, height: standingHeight, crouchProgress: 0, doorOpen: false,
   grounded: true, steppedOff: false, traversal: null,
   jumpBuffer: 0,
-  houseLinkOpen: false, housePhase: 'explore', scareTime: 0,
+  houseLinkOpen: false, housePhase: 'explore', scareTime: 0, scareFrom: null,
 })
 export type Controls = {
   side: number, forward: number, lookX: number, lookY: number,
@@ -196,6 +199,14 @@ export function canOpenDoor(player: Player) {
   return !player.doorOpen && facingDoor(player, door)
 }
 
+// The entry-hall take grabs the player from several metres back, so it does not
+// need the player to aim at the door the way the small interior doors do.
+function nearFrontDoor(player: Player) {
+  return player.housePhase === 'explore' && player.grounded &&
+    player.y < lowerFloor + 0.1 &&
+    Math.hypot(frontDoor.center[0] - player.x, frontDoor.center[2] - player.z) <= scareTriggerDistance
+}
+
 export function houseInteraction(player: Player) {
   if (player.housePhase !== 'explore') return null
   if (!player.houseLinkOpen && facingDoor(player, houseEntrance)) return 'link'
@@ -204,14 +215,18 @@ export function houseInteraction(player: Player) {
   return null
 }
 
+// Snapshot the look direction so the forced pan starts from what the player saw.
+const grabCamera = (player: Player): Player => ({
+  ...player, housePhase: 'scare', scareTime: 0, scareFrom: { yaw: player.yaw, pitch: player.pitch },
+})
+
 export function updatePlayer(previous: Player, input: Controls, elapsed: number, sensitivity = defaultLookSensitivity): Player {
   const delta = Math.max(0, Math.min(elapsed, 0.05))
   if (previous.housePhase !== 'explore') {
     if (previous.housePhase === 'complete' && input.restart) return startPlayer()
     if (previous.housePhase === 'complete') return previous
     const scareTime = previous.scareTime + delta
-    const housePhase = scareTime >= 1.6 ? 'complete' : scareTime >= 0.65 ? 'blackout' : 'scare'
-    return { ...previous, scareTime, housePhase }
+    return { ...previous, scareTime, housePhase: scarePhaseAt(scareTime) }
   }
   const lookScale = Math.hypot(input.lookX, input.lookY) <= maxMouseDelta ? radiansPerPixel * sensitivity / 100 : 0
   const lookX = lookScale ? input.lookX * lookScale : 0
@@ -224,8 +239,8 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
   if (input.interact && canOpenDoor(player)) player.doorOpen = true
   if (input.interact) {
     const interaction = houseInteraction(player)
-    if (interaction === 'finish' && player.grounded) return { ...player, housePhase: 'scare' }
     if (interaction === 'link') player.houseLinkOpen = true
+    if (interaction === 'finish') return grabCamera(player)
   }
   if (player.traversal) return advanceTraversal(player, player.traversal, delta)
   const shouldCrouch = input.crouch || (player.crouchProgress > 0 &&
@@ -304,6 +319,8 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
     player.airSpeedZ = 0
     player.steppedOff = false
   }
+  // Walking up to the door is enough: the take locks the camera on its own.
+  if (nearFrontDoor(player)) return grabCamera(player)
   return player
 }
 

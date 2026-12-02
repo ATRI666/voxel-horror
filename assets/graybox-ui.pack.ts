@@ -7,6 +7,9 @@ import { defaultLookSensitivity, lookSettingsChannel, maxLookSensitivity, minLoo
 import { actions, actionNames, canBindKey, defaultKeyBindings, keyBindingsChannel, keyBindingsStorage, keyLabel, readKeyBindings, type Action } from '../src/key-bindings.ts'
 import { bindBrowserGameInput } from './browser-game-input.ts'
 import { houseChannel } from '../src/house-blockout.ts'
+import { scareChannel, type ScareOverlay } from '../src/scare.ts'
+import { rushScareAudioBase64 } from './scare/rush-scare.wav.base64.ts'
+import { silhouetteMarkup } from './scare/silhouette.ts'
 
 const packageId = definePackageId('3121aef7-7698-4fe8-a18c-2ae4cd913304')
 export const uiRootGuid = AssetGuid.format(AssetGuid.derive(packageId, 'plugin/frontend'))
@@ -190,6 +193,24 @@ export const guide: Plugin = {
       const blackout = document.createElement('div')
       blackout.hidden = true
       blackout.style.cssText = 'position:absolute;inset:0;background:#000;align-content:center;text-align:center'
+      // The take's overlay: a pure-black doorway, her silhouette, and the black
+      // that eats the frame. All three are positioned from the engine's numbers.
+      const scareLayer = document.createElement('div')
+      scareLayer.hidden = true
+      scareLayer.dataset.scareLayer = ''
+      scareLayer.setAttribute('aria-hidden', 'true')
+      scareLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none'
+      const doorVoid = document.createElement('div')
+      doorVoid.dataset.scareDoor = ''
+      doorVoid.style.cssText = 'position:absolute;inset:0;background:#000'
+      const figure = document.createElement('div')
+      figure.dataset.scareFigure = ''
+      figure.style.cssText = 'position:absolute;transform-origin:50% 100%'
+      figure.innerHTML = silhouetteMarkup
+      const swallow = document.createElement('div')
+      swallow.dataset.scareSwallow = ''
+      swallow.style.cssText = 'position:absolute;inset:0;background:#000;clip-path:circle(0% at 50% 50%)'
+      scareLayer.append(doorVoid, figure, swallow)
       let houseHint: unknown
       let housePhase: unknown
       const renderHouse = () => {
@@ -208,11 +229,49 @@ export const guide: Plugin = {
         housePhase = data.phase
         renderHouse()
       }
+      // The scream is played through a plain element so it never depends on the
+      // engine's audio host being up, and so its exact start frame is ours.
+      let scream: HTMLAudioElement | null = null
+      const playScream = () => {
+        try {
+          scream ??= new Audio(`data:audio/wav;base64,${rushScareAudioBase64}`)
+          scream.currentTime = 0
+          scream.volume = 1
+          void scream.play()
+        } catch {
+          // Autoplay refusal is not worth breaking the take over.
+        }
+      }
+      const renderScare = (overlay: ScareOverlay | null) => {
+        scareLayer.hidden = !overlay
+        if (!overlay) return
+        const { shift } = overlay
+        scareLayer.style.transform = `translate(${shift.x.toFixed(4)}%, ${shift.y.toFixed(4)}%) rotate(${shift.roll.toFixed(4)}deg)`
+        doorVoid.style.clipPath = overlay.voidPath ?? 'inset(100%)'
+        swallow.style.clipPath = `circle(${overlay.blackout.toFixed(3)}% at 50% 50%)`
+        const box = overlay.figure
+        figure.hidden = !box
+        if (box) {
+          figure.style.left = `${box.left.toFixed(3)}%`
+          figure.style.top = `${box.top.toFixed(3)}%`
+          figure.style.width = `${box.width.toFixed(3)}%`
+          figure.style.height = `${box.height.toFixed(3)}%`
+          figure.style.opacity = box.opacity.toFixed(3)
+          figure.style.transform = `rotate(${box.roll.toFixed(3)}deg)`
+        }
+      }
+      const receiveScare = ({ data }: MessageEvent) => {
+        if (data?.channel !== scareChannel) return
+        if ('overlay' in data) renderScare((data.overlay ?? null) as ScareOverlay | null)
+        if (data.scream === true && data.overlay === undefined) playScream()
+      }
+      port?.addEventListener('message', receiveScare)
+      yield () => port?.removeEventListener('message', receiveScare)
       port?.addEventListener('message', receiveHouse)
       port?.start()
       yield () => port?.removeEventListener('message', receiveHouse)
       panel.append(keyPanel, controls, look, settings, keySettings, adjustment)
-      guide.append(panel, crosshair, hint, blackout)
+      guide.append(panel, crosshair, hint, scareLayer, blackout)
       root.append(guide)
       yield () => guide.remove()
       yield bindBrowserGameInput(guide, port)

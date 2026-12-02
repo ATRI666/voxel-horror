@@ -11,6 +11,7 @@ import { ChildOf, Name, PROPAGATE_TRANSFORMS_SYSTEM, sceneEntity, Transform, wor
 import { ok, RenderQueue, type SceneAsset, type SceneEntity } from '@forgeax/engine/types'
 import { blocks, defaultLookSensitivity, door, houseInteraction, lookSettingsChannel, maxLookSensitivity, minLookSensitivity, spawn, standingHeight, startPlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
 import { frontDoor, houseChannel, houseDecor, houseEntrance, houseLights, sisterDoor } from '../src/house-blockout.ts'
+import { doorSwingAt, makeScareSetup, scareCamera, scareChannel, scareDoor, scareOverlay, type Look, type ScareSetup } from '../src/scare.ts'
 
 const packageId = definePackageId('682eec1a-8b2d-4c1e-9a15-ebecc2c9f358')
 const sceneKey = 'scene/graybox'
@@ -207,6 +208,11 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
       let runningWeight = 0
       let landingTime = Infinity
       let cameraBob = 0
+      // Frozen the instant the take starts; the whole sequence reads it.
+      let scareSetup: ScareSetup | null = null
+      let scareFrom: Look | null = null
+      let lastScarePost = ''
+      let lastScream = false
       const airAngles = [-0.28, 0.15, -1.13, -0.92]
       const previousAngles = [0, 0, 0, 0]
       const port = gameHost.port
@@ -284,9 +290,49 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
             hint = nextHint
             port?.postMessage({ channel: houseChannel, hint, phase: next.housePhase })
           }
-          if ((next.housePhase === 'explore') !== (player.housePhase === 'explore')) {
-            const [x, y, z] = frontDoor.center
-            world.set(frontEntity, Transform, { pos: [x, y, z + (next.housePhase === 'explore' ? 0 : 1.1)] }).unwrap()
+          if (next.housePhase !== player.housePhase && next.housePhase === 'scare') {
+            // Freeze the frame the take starts with: the lens stays put for the
+            // whole sequence, whatever the player was standing on.
+            scareSetup = makeScareSetup(cameraEye(next, 0))
+            scareFrom = next.scareFrom ?? { yaw: next.yaw, pitch: next.pitch }
+            lastScarePost = ''
+            lastScream = false
+          }
+          if (next.housePhase !== 'explore' && scareSetup) {
+            const time = next.scareTime
+            // Swing the leaf toward the corridor, so the opening is readable.
+            const swing = -doorSwingAt(time)
+            const half = scareDoor.leafWidth / 2
+            // Rotate the leaf's own centre around the hinge on the north jamb.
+            world.set(frontEntity, Transform, {
+              pos: [
+                scareDoor.x + half * Math.sin(swing),
+                scareDoor.midY,
+                scareDoor.hingeZ + half * Math.cos(swing),
+              ],
+              quat: [0, Math.sin(swing / 2), 0, Math.cos(swing / 2)],
+            }).unwrap()
+            const overlay = scareOverlay(scareSetup, time)
+            if (overlay.scream !== lastScream) {
+              lastScream = overlay.scream
+              port?.postMessage({ channel: scareChannel, scream: overlay.scream })
+            }
+            const serialised = JSON.stringify({ channel: scareChannel, overlay })
+            if (serialised !== lastScarePost) {
+              lastScarePost = serialised
+              port?.postMessage(JSON.parse(serialised))
+            }
+          } else if (scareSetup && next.housePhase === 'explore') {
+            scareSetup = null
+            scareFrom = null
+            lastScarePost = ''
+            lastScream = false
+            // Put the leaf back on the jamb for the next attempt.
+            world.set(frontEntity, Transform, {
+              pos: [frontDoor.center[0], frontDoor.center[1], frontDoor.center[2]],
+              quat: [0, 0, 0, 1],
+            }).unwrap()
+            port?.postMessage({ channel: scareChannel, overlay: null })
           }
           const bodyMoved = next.x !== player.x || next.y !== player.y || next.z !== player.z ||
             next.height !== player.height || next.yaw !== player.yaw
@@ -347,7 +393,17 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
 
           const bob = airborne ? 0 : Math.abs(swing) * (0.008 + 0.022 * runningWeight) * (1 - crouch)
             - landingWeight * 0.025
-          if (bodyMoved || next.pitch !== player.pitch || Math.abs(bob - cameraBob) > 0.0001) {
+          if (scareSetup && next.housePhase !== 'explore') {
+            // The take owns the camera: no bob, no player look, just the scripted
+            // frame with the impact shake folded in.
+            cameraBob = 0
+            const frame = scareCamera(scareSetup, scareFrom ?? { yaw: next.yaw, pitch: next.pitch }, next.scareTime)
+            const rotation = quat.fromLookAt(quat.create(), frame.eye, frame.focus, frame.up)
+            world.set(camera, Transform, {
+              pos: frame.eye,
+              quat: [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1],
+            }).unwrap()
+          } else if (bodyMoved || next.pitch !== player.pitch || Math.abs(bob - cameraBob) > 0.0001) {
             cameraBob = bob
             const eye = cameraEye(next, cameraBob)
             const focus: Vec3 = [

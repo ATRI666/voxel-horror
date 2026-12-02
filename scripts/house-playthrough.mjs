@@ -16,13 +16,23 @@ export default async function housePlaythrough(play) {
   const center = { x: width / 2, y: height / 2 }
   const north = 0, east = Math.PI / 2, south = Math.PI, west = -Math.PI / 2
 
+  // Pointer lock turns a Playwright drag into one huge movementX, which the game
+  // rejects as a spurious spike, so steer with a stream of short cursor moves.
   async function face(yaw) {
-    for (let attempt = 0; attempt < 32; attempt++) {
+    let cursorX = center.x
+    for (let attempt = 0; attempt < 400; attempt++) {
       const error = yaw - (await state()).yaw
       const angle = Math.atan2(Math.sin(error), Math.cos(error))
-      if (Math.abs(angle) < 0.008) return
-      const pixels = Math.max(-196, Math.min(196, Math.round(angle * 1000)))
-      await play.mouse.drag(center, { x: center.x + pixels, y: center.y }, { button: 'middle' })
+      if (Math.abs(angle) < 0.006) return
+      if (Math.abs(cursorX - center.x) > 400) {
+        cursorX = center.x
+        await play.page.mouse.move(cursorX, center.y)
+        await play.wait(100)
+        continue
+      }
+      cursorX += Math.max(-60, Math.min(60, Math.round(angle * 1000)))
+      await play.page.mouse.move(cursorX, center.y)
+      await play.wait(60)
     }
     assert.fail(`Could not face ${yaw}`)
   }
@@ -212,26 +222,33 @@ export default async function housePlaythrough(play) {
     assert.equal((await state()).housePhase, 'explore')
     await hold('KeyW', s => s.x > 10.25 && s.grounded && s.y === -3.16)
     await play.screenshot('house-1f-exit-corridor')
-    await play.keyboard.press('KeyE')
-    assert.equal((await state()).housePhase, 'explore')
-    await hold('KeyW', s => s.x > 15.18 && s.grounded)
+    // The take starts on its own, four metres short of the front door.
+    await hold('KeyW', s => s.housePhase !== 'explore')
   })
 
   await play.step('长廊尽头开门、黑影、黑屏与返回', async () => {
-    assert.equal((await state()).housePhase, 'explore')
-    await play.screenshot('house-1f-exit-corridor-front-door')
-    await play.keyboard.press('KeyE')
-    assert.equal((await state()).housePhase, 'scare')
-    await play.screenshot('house-front-door-scare')
+    const grabbed = await state()
+    assert.equal(grabbed.housePhase, 'scare')
+    assert(grabbed.scareTime < 0.5)
+    assert(grabbed.x < 12.4 && grabbed.x > 11.4)
+    await play.screenshot('house-front-door-scare-start')
+    // Forced pan onto the door, then the leaf swings open and she steps out.
+    await play.waitFor(s => s.scareTime > 2.2, options)
+    await play.screenshot('house-front-door-scare-rush')
     await play.waitFor(s => s.housePhase === 'blackout', options)
     await play.screenshot('house-scare-blackout')
     await play.waitFor(s => s.housePhase === 'complete', options)
     const complete = await state()
+    assert(complete.scareTime > 5.8)
+    await play.screenshot('house-complete')
     await play.keyboard.press('KeyE')
     assert.equal((await state()).scareTime, complete.scareTime)
-    await play.screenshot('house-complete')
     await play.keyboard.press('KeyR')
     assert.equal((await state()).houseLinkOpen, false)
+    const reset = await state()
+    assert.equal(reset.housePhase, 'explore')
+    assert.equal(reset.scareTime, 0)
+    assert.equal(await play.page.locator('[data-scare-layer]').isVisible(), false)
   })
 
   await play.step('刷新后重新进入住宅', async () => {
