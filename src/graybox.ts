@@ -1,5 +1,16 @@
 export type Vec3 = readonly [number, number, number]
-export type Block = { id: string, center: Vec3, size: Vec3, surface: 'floor' | 'wall' | 'lintel' | 'door' | 'trim' }
+export type Block = { id: string, center: Vec3, size: Vec3, surface: 'floor' | 'wall' | 'lintel' | 'door' | 'trim' | 'vault' | 'climb' }
+type TraversalKind = 'vault' | 'climb'
+type Traversal = {
+  kind: TraversalKind, progress: number,
+  fromX: number, fromZ: number, toX: number, toZ: number, top: number,
+}
+const traversalFaces = [
+  { axis: 'x', across: 'z', axisIndex: 0, acrossIndex: 2, sign: -1 },
+  { axis: 'x', across: 'z', axisIndex: 0, acrossIndex: 2, sign: 1 },
+  { axis: 'z', across: 'x', axisIndex: 2, acrossIndex: 0, sign: -1 },
+  { axis: 'z', across: 'x', axisIndex: 2, acrossIndex: 0, sign: 1 },
+] as const
 
 export const spawn = { x: 0, z: 2.4 }
 export const standingHeight = 1.72
@@ -8,16 +19,31 @@ export const lookSettingsChannel = 'voxel-horror/look-settings'
 export const defaultLookSensitivity = 100
 export const minLookSensitivity = 25
 export const maxLookSensitivity = 200
+export const maxLookDown = 1.54
 const radiansPerPixel = 0.001
 const maxMouseDelta = 240
 const radius = 0.28
 const crouchTransitionSeconds = 0.2
+// Map 100 Outlast movement units to one graybox world unit.
+const walkSpeed = 2
+const runSpeed = 4.5
+const crouchSpeed = 0.75
+const backwardSpeedMultiplier = 0.65
+const strafeSpeedMultiplier = 0.8
+const walkingJumpForwardSpeed = 4.5
+const runningJumpForwardSpeed = 6.5
 const jumpSpeed = 4.5
 const gravity = 16
+const dropSteeringAcceleration = 20
 const block = (id: string, center: Vec3, size: Vec3, surface: Block['surface'] = 'wall'): Block =>
   ({ id, center, size, surface })
 
 export const door = block('door', [0, 1.1, -11.8], [1.5, 2.2, 0.22], 'door')
+const traversalBlocks = [
+  block('practice-platform', [1.52, 0.57, 0.32], [1.36, 1.14, 1.12], 'climb'),
+  block('low-barrier', [-1.52, 0.43, -14.45], [1.36, 0.86, 0.48], 'vault'),
+  block('high-platform', [1.52, 0.67, -14.45], [1.36, 1.34, 1.18], 'climb'),
+] as const
 export const blocks: readonly Block[] = [
   block('floor', [0, -0.18, -6.5], [6.6, 0.36, 21], 'floor'),
   block('room-left', [-3.15, 1.45, 0.8], [0.3, 2.9, 5.4]),
@@ -36,30 +62,96 @@ export const blocks: readonly Block[] = [
   block('exit-left', [-3.15, 1.45, -14.25], [0.3, 2.9, 5.2]),
   block('exit-right', [3.15, 1.45, -14.25], [0.3, 2.9, 5.2]),
   block('exit-back', [0, 1.45, -16.85], [6.6, 2.9, 0.3]),
+  ...traversalBlocks,
 ]
 
 export type Player = {
-  x: number, y: number, z: number, verticalSpeed: number,
+  x: number, y: number, z: number, verticalSpeed: number, airSpeedX: number, airSpeedZ: number,
   yaw: number, pitch: number, height: number, crouchProgress: number, doorOpen: boolean,
+  grounded: boolean, steppedOff: boolean, traversal: Traversal | null,
 }
 export const startPlayer = (): Player => ({
-  ...spawn, y: 0, verticalSpeed: 0, yaw: 0, pitch: 0, height: standingHeight, crouchProgress: 0, doorOpen: false,
+  ...spawn, y: 0, verticalSpeed: 0, airSpeedX: 0, airSpeedZ: 0,
+  yaw: 0, pitch: 0, height: standingHeight, crouchProgress: 0, doorOpen: false,
+  grounded: true, steppedOff: false, traversal: null,
 })
 export type Controls = {
   side: number, forward: number, lookX: number, lookY: number,
   sprint: boolean, crouch: boolean, interact: boolean, jump: boolean,
 }
 
-function overlaps(block: Block, x: number, y: number, z: number, height: number) {
+function overlaps(block: Block, x: number, y: number, z: number, height: number, toX: number, toZ: number) {
   const [cx, cy, cz] = block.center
-  const [width, depth, length] = block.size
-  const dx = Math.max(0, Math.abs(x - cx) - width / 2)
-  const dz = Math.max(0, Math.abs(z - cz) - length / 2)
-  return cy - depth / 2 < y + height && cy + depth / 2 > y && dx * dx + dz * dz < radius * radius
+  const [width, blockHeight, depth] = block.size
+  const dx = Math.max(0, Math.min(x, toX) - (cx + width / 2), (cx - width / 2) - Math.max(x, toX))
+  const dz = Math.max(0, Math.min(z, toZ) - (cz + depth / 2), (cz - depth / 2) - Math.max(z, toZ))
+  return cy - blockHeight / 2 < y + height && cy + blockHeight / 2 > y && dx * dx + dz * dz < radius * radius
 }
 
-function blocked(x: number, y: number, z: number, height: number, doorOpen: boolean) {
-  return blocks.some(block => overlaps(block, x, y, z, height)) || (!doorOpen && overlaps(door, x, y, z, height))
+// The optional endpoint sweeps along a single horizontal axis.
+function blocked(x: number, y: number, z: number, height: number, doorOpen: boolean, toX = x, toZ = z) {
+  return blocks.some(block => overlaps(block, x, y, z, height, toX, toZ)) ||
+    (!doorOpen && overlaps(door, x, y, z, height, toX, toZ))
+}
+
+function groundBelow(x: number, y: number, z: number) {
+  let ground = 0
+  for (const { center: [cx, cy, cz], size: [width, height, length] } of traversalBlocks) {
+    const top = cy + height / 2
+    const dx = Math.max(0, Math.abs(x - cx) - width / 2)
+    const dz = Math.max(0, Math.abs(z - cz) - length / 2)
+    if (top <= y && dx * dx + dz * dz < radius * radius) ground = Math.max(ground, top)
+  }
+  return ground
+}
+
+function startTraversal(player: Player): Traversal | null {
+  if (player.y !== 0) return null
+  const forward = { x: Math.sin(player.yaw), z: -Math.cos(player.yaw) }
+  let nearest = 0.82
+  let target: Traversal | null = null
+  for (const obstacle of traversalBlocks) {
+    const kind: TraversalKind = obstacle.surface === 'vault' ? 'vault' : 'climb'
+    const top = obstacle.center[1] + obstacle.size[1] / 2
+    const crossY = top + (kind === 'vault' ? 0.06 : 0)
+    const landingY = kind === 'vault' ? 0 : top
+    for (const { axis, across, axisIndex, acrossIndex, sign } of traversalFaces) {
+      if (forward[axis] * sign > -0.85) continue
+      const center = obstacle.center[axisIndex]
+      const halfWidth = obstacle.size[axisIndex] / 2
+      const distance = (player[axis] - center) * sign - halfWidth
+      if (distance < 0 || distance > nearest) continue
+      if (Math.abs(player[across] - obstacle.center[acrossIndex]) > obstacle.size[acrossIndex] / 2 - 0.1) continue
+      const landing = { x: player.x, z: player.z }
+      landing[axis] = kind === 'vault' ? center - sign * (halfWidth + radius + 0.12) : center
+      if (blocked(player.x, 0, player.z, standingHeight + crossY, player.doorOpen) ||
+        blocked(player.x, crossY, player.z, standingHeight, player.doorOpen, landing.x, landing.z) ||
+        blocked(landing.x, landingY, landing.z, standingHeight + crossY - landingY, player.doorOpen)) continue
+      nearest = distance
+      target = { kind, progress: 0, fromX: player.x, fromZ: player.z, toX: landing.x, toZ: landing.z, top }
+    }
+  }
+  return target
+}
+
+function advanceTraversal(player: Player, traversal: Traversal, delta: number): Player {
+  const vault = traversal.kind === 'vault'
+  const liftEnd = vault ? 0.32 : 0.64
+  const crossEnd = vault ? 0.7 : 1
+  const progress = Math.min(1, traversal.progress + delta / (vault ? 0.57 : 0.82))
+  const smooth = (value: number) => {
+    const t = Math.min(1, Math.max(0, value))
+    return t * t * (3 - 2 * t)
+  }
+  const cross = smooth((progress - liftEnd) / (crossEnd - liftEnd))
+  const descent = vault ? smooth((progress - crossEnd) / (1 - crossEnd)) : 0
+  player.x = traversal.fromX + (traversal.toX - traversal.fromX) * cross
+  player.z = traversal.fromZ + (traversal.toZ - traversal.fromZ) * cross
+  player.y = (traversal.top + (vault ? 0.06 : 0)) * smooth(progress / liftEnd) * (1 - descent)
+  player.verticalSpeed = player.airSpeedX = player.airSpeedZ = 0
+  player.grounded = progress === 1
+  player.traversal = progress === 1 ? null : { ...traversal, progress }
+  return player
 }
 
 export function canOpenDoor(player: Player) {
@@ -83,10 +175,11 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
   const player = {
     ...previous,
     yaw: (previous.yaw + lookX) % (2 * Math.PI),
-    pitch: Math.max(-1.45, Math.min(1.45, previous.pitch + lookY)),
+    pitch: Math.max(-1.45, Math.min(maxLookDown, previous.pitch + lookY)),
   }
   if (input.interact && canOpenDoor(player)) player.doorOpen = true
   const delta = Math.max(0, Math.min(elapsed, 0.05))
+  if (player.traversal) return advanceTraversal(player, player.traversal, delta)
   const shouldCrouch = input.crouch || (player.crouchProgress > 0 &&
     blocked(player.x, player.y, player.z, standingHeight, player.doorOpen))
   const crouchStep = delta / crouchTransitionSeconds
@@ -97,24 +190,62 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
     player.height = standingHeight + (crouchingHeight - standingHeight) * easedCrouch
   }
 
-  const speed = player.crouchProgress > 0 ? 1.65 : input.sprint ? 5.6 : 3.4
-  const stride = speed * delta / Math.max(1, Math.hypot(input.side, input.forward))
-  const x = player.x + stride * (input.side * Math.cos(player.yaw) + input.forward * Math.sin(player.yaw))
-  const z = player.z + stride * (input.side * Math.sin(player.yaw) - input.forward * Math.cos(player.yaw))
-  if (!blocked(x, player.y, player.z, player.height, player.doorOpen)) player.x = x
-  if (!blocked(player.x, player.y, z, player.height, player.doorOpen)) player.z = z
-
-  if (delta > 0 && input.jump && !input.crouch && player.y === 0 && player.crouchProgress === 0) {
-    player.verticalSpeed = jumpSpeed
+  const grounded = player.grounded
+  const takingOff = grounded && delta > 0 && input.jump && !input.crouch && player.crouchProgress === 0
+  if (takingOff && input.forward > 0) {
+    const traversal = startTraversal(player)
+    if (traversal) return advanceTraversal(player, traversal, delta)
   }
-  if (player.y > 0 || player.verticalSpeed > 0) {
-    const nextY = Math.max(0, player.y + (player.verticalSpeed - gravity * delta / 2) * delta)
+  const speed = player.crouchProgress > 0 ? crouchSpeed : input.sprint ? runSpeed : walkSpeed
+  const inputLength = Math.max(1, Math.hypot(input.side, input.forward))
+  const sideSpeed = input.side * strafeSpeedMultiplier * speed / inputLength
+  const forwardSpeed = input.forward / inputLength * (takingOff && input.forward > 0
+    ? (input.sprint ? runningJumpForwardSpeed : walkingJumpForwardSpeed)
+    : speed * (input.forward < 0 ? backwardSpeedMultiplier : 1))
+  const sinYaw = Math.sin(player.yaw)
+  const cosYaw = Math.cos(player.yaw)
+  const moveSpeedX = sideSpeed * cosYaw + forwardSpeed * sinYaw
+  const moveSpeedZ = sideSpeed * sinYaw - forwardSpeed * cosYaw
+  if (takingOff) {
+    player.verticalSpeed = jumpSpeed
+    player.airSpeedX = moveSpeedX
+    player.airSpeedZ = moveSpeedZ
+  } else if (player.steppedOff && (input.side !== 0 || input.forward !== 0)) {
+    const changeX = moveSpeedX - player.airSpeedX
+    const changeZ = moveSpeedZ - player.airSpeedZ
+    const change = Math.hypot(changeX, changeZ)
+    const steer = change > 0 ? Math.min(1, dropSteeringAcceleration * delta / change) : 0
+    player.airSpeedX += changeX * steer
+    player.airSpeedZ += changeZ * steer
+  }
+  const x = player.x + (grounded ? moveSpeedX : player.airSpeedX) * delta
+  const z = player.z + (grounded ? moveSpeedZ : player.airSpeedZ) * delta
+  if (!blocked(x, player.y, player.z, player.height, player.doorOpen)) player.x = x
+  else player.airSpeedX = 0
+  if (!blocked(player.x, player.y, z, player.height, player.doorOpen)) player.z = z
+  else player.airSpeedZ = 0
+
+  const ground = groundBelow(player.x, player.y, player.z)
+  if (grounded && !takingOff && delta > 0 && player.y > ground) {
+    // Keep the actual step velocity when support ends at a platform edge.
+    player.airSpeedX = (player.x - previous.x) / delta
+    player.airSpeedZ = (player.z - previous.z) / delta
+    player.steppedOff = true
+  }
+  if (player.y > ground || player.verticalSpeed > 0) {
+    const nextY = Math.max(ground, player.y + (player.verticalSpeed - gravity * delta / 2) * delta)
     if (blocked(player.x, nextY, player.z, player.height, player.doorOpen)) {
       player.verticalSpeed = 0
     } else {
       player.y = nextY
-      player.verticalSpeed = nextY === 0 ? 0 : player.verticalSpeed - gravity * delta
+      player.verticalSpeed = nextY === ground ? 0 : player.verticalSpeed - gravity * delta
     }
+  }
+  player.grounded = player.y === ground && player.verticalSpeed === 0
+  if (player.grounded) {
+    player.airSpeedX = 0
+    player.airSpeedZ = 0
+    player.steppedOff = false
   }
   return player
 }

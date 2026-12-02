@@ -10,7 +10,7 @@
     "build": "node scripts/package-web.mjs --build",
     "package": "node scripts/package-web.mjs",
     "serve": "forgeax project preview",
-    "preview": "forgeax project preview",
+    "preview": "node scripts/package-web.mjs --build && forgeax project preview --port 4174",
     "doctor": "forgeax project check",
     "test": "forgeax project test",
     "typecheck": "pnpm exec tsc --noEmit"

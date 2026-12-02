@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { canOpenDoor, crouchingHeight, standingHeight, startPlayer, updatePlayer } from '../src/graybox.ts'
+import { canOpenDoor, crouchingHeight, maxLookDown, standingHeight, startPlayer, updatePlayer } from '../src/graybox.ts'
 
 const neutral = { side: 0, forward: 0, lookX: 0, lookY: 0, sprint: false, crouch: false, interact: false, jump: false }
 function step(player, values, count = 1, elapsed = 1 / 60) {
@@ -10,8 +10,11 @@ function step(player, values, count = 1, elapsed = 1 / 60) {
 const start = startPlayer()
 const takeoff = step(start, { forward: 1, jump: true })
 assert(takeoff.y > 0 && takeoff.z < start.z)
+assert.equal(takeoff.airSpeedZ, -4.5)
+assert.equal(step(start, { forward: 1, sprint: true, jump: true }).airSpeedZ, -6.5)
 const airborne = step(takeoff, {}, 20)
 assert(airborne.y > 0 && airborne.verticalSpeed < 0)
+assert(airborne.z < takeoff.z)
 assert.deepEqual(step(airborne, { jump: true }), step(airborne, {}))
 assert.equal(step(airborne, {}, 60).y, 0)
 assert.equal(step(start, { crouch: true, jump: true }).y, 0)
@@ -27,11 +30,15 @@ const loweringAt30Fps = step(start, { crouch: true }, 3, 1 / 30)
 assert(Math.abs(loweringAt30Fps.height - lowering.height) < 1e-9)
 const walk = step(start, { forward: 1 }, 60)
 const run = step(start, { forward: 1, sprint: true }, 60)
-assert(run.z < walk.z)
+assert(Math.abs(start.z - walk.z - 2) < 1e-9)
+assert(Math.abs(start.z - run.z - 4.5) < 1e-9)
+assert(Math.abs(step(start, { side: 1 }, 60).x - 1.6) < 1e-9)
+assert(Math.abs(step(start, { forward: -1 }, 30).z - start.z - 0.65) < 1e-9)
+assert(Math.abs(start.z - step(start, { forward: 1, crouch: true }, 60).z - 0.75) < 1e-9)
 const turned = step(start, { lookX: Math.PI / 16 / 0.001 }, 8)
 const look = step(turned, { forward: 1 })
 assert(look.x > start.x && Math.abs(look.z - start.z) < 1e-9)
-assert.equal(step(start, { lookY: 200 }, 10).pitch, 1.45)
+assert.equal(step(start, { lookY: 200 }, 10).pitch, maxLookDown)
 assert.equal(step(start, { lookX: 450, lookY: -70 }).yaw, start.yaw)
 assert.equal(step(start, { lookY: Infinity }).pitch, start.pitch)
 const mouse = { ...neutral, lookX: 100, lookY: -100 }
@@ -41,12 +48,12 @@ const wall = step(start, { side: 1 }, 140)
 assert(wall.x <= 3 - 0.28 && wall.x > 2.65)
 const blocked = step(start, { forward: 1, sprint: true }, 220)
 assert(blocked.z > -7 && blocked.z < -6.5)
-const low = step(blocked, { forward: 1, crouch: true }, 56)
+const low = step(blocked, { forward: 1, crouch: true }, 120)
 assert(low.z < -8 && low.z > -9)
 const release = step(low, { forward: 1 }, 10)
 assert.equal(release.height, crouchingHeight)
 assert.equal(step(release, { jump: true }).y, 0)
-const shut = step(release, { forward: 1 }, 180)
+const shut = step(release, { forward: 1 }, 260)
 assert.equal(shut.height, standingHeight)
 assert(shut.z > -11.8 && shut.z < -11.3)
 assert.equal(canOpenDoor(shut), true)
@@ -56,6 +63,69 @@ const open = step(shut, { interact: true })
 assert.equal(open.doorOpen, true)
 const end = step(open, { forward: 1 }, 150)
 assert(end.z < -15 && end.z > -16.7)
-console.log('PASS: crouch and stand transitions, camera-relative movement, sprint, wall, crawl, stand clearance, door range, door facing, exit')
+
+const vaultStart = { ...open, x: -1.52, z: -13.76 }
+const vault = step(vaultStart, { forward: 1, jump: true })
+assert.equal(vault.traversal.kind, 'vault')
+const vaultEnd = step(vault, {}, 48)
+assert.equal(vaultEnd.traversal, null)
+assert(vaultEnd.grounded && vaultEnd.y === 0 && vaultEnd.z < -15)
+
+const climbStart = { ...open, x: 1.52, z: -13.42 }
+const climb = step(climbStart, { forward: 1, jump: true })
+assert.equal(climb.traversal.kind, 'climb')
+const climbEnd = step(climb, {}, 60)
+assert.equal(climbEnd.traversal, null)
+assert(climbEnd.grounded && climbEnd.y === 1.34)
+const dropped = step(climbEnd, { forward: 1 }, 100)
+assert(dropped.grounded && dropped.y === 0 && dropped.z < climbEnd.z)
+assert.equal(step(climbStart, { forward: 1, jump: true, crouch: true }).traversal, null)
+assert.equal(step({ ...vaultStart, yaw: Math.PI }, { forward: 1, jump: true }).traversal, null)
+const alignedInPracticeRoom = step(start, { side: 1 }, 57)
+const approachedPracticePlatform = step(alignedInPracticeRoom, { forward: 1 }, 31)
+const practiceClimb = step(approachedPracticePlatform, { forward: 1, jump: true })
+assert.equal(practiceClimb.traversal?.kind, 'climb')
+const practiceTop = step(practiceClimb, {}, 60)
+assert(practiceTop.grounded && practiceTop.y === 1.14 && !practiceTop.doorOpen)
+for (const elapsed of [1 / 30, 1 / 60, 1 / 120]) {
+  let falling = practiceTop
+  const frameBudget = Math.ceil(1 / elapsed)
+  for (let frame = 0; frame < frameBudget && falling.grounded; frame++) {
+    falling = step(falling, { side: -1 }, 1, elapsed)
+  }
+  assert(falling.steppedOff && !falling.grounded)
+  assert(Math.abs(falling.airSpeedX + 1.6) < 1e-9)
+  assert(step(falling, {}, 1, elapsed).x < falling.x)
+  const steering = step(falling, { forward: 1 }, 1, elapsed)
+  assert(steering.z < falling.z && steering.airSpeedX > falling.airSpeedX && !steering.grounded)
+  for (let frame = 0; frame < frameBudget && !falling.grounded; frame++) {
+    const next = step(falling, { side: -1 }, 1, elapsed)
+    assert(Math.abs(falling.x - next.x - 1.6 * elapsed) < 1e-9)
+    falling = next
+  }
+  assert(falling.grounded && falling.y === 0 && !falling.steppedOff)
+  assert(Math.abs(falling.x - step(falling, { side: -1 }, 1, elapsed).x - 1.6 * elapsed) < 1e-9)
+}
+const runningDrop = step(practiceTop, { side: -1, sprint: true }, 18)
+assert(runningDrop.steppedOff && Math.abs(runningDrop.airSpeedX + 3.6) < 1e-9)
+for (const [x, z, yaw] of [[1.52, -0.65, Math.PI], [0.45, 0.32, Math.PI / 2], [2.6, 0.32, -Math.PI / 2]]) {
+  const climb = step({ ...start, x, z, yaw }, { forward: 1, jump: true })
+  assert.equal(climb.traversal?.kind, 'climb')
+  const standing = step(climb, {}, 60)
+  assert(standing.grounded && standing.y === 1.14)
+  assert(Math.abs(standing.x - 1.52) < 1e-9 && Math.abs(standing.z - 0.32) < 1e-9)
+}
+for (const [x, z, yaw, endX, endZ] of [
+  [-1.52, -15.13, Math.PI, -1.52, -13.81],
+  [-2.61, -14.45, Math.PI / 2, -0.44, -14.45],
+  [-0.42, -14.45, -Math.PI / 2, -2.6, -14.45],
+]) {
+  const vault = step({ ...open, x, z, yaw }, { forward: 1, jump: true })
+  assert.equal(vault.traversal?.kind, 'vault')
+  const landed = step(vault, {}, 48)
+  assert(landed.grounded && landed.y === 0)
+  assert(Math.abs(landed.x - endX) < 1e-9 && Math.abs(landed.z - endZ) < 1e-9)
+}
+console.log('PASS: movement, jumps, crouch clearance, door, four-sided vault and climb, and platform drop')
 
 
