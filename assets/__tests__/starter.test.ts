@@ -495,7 +495,13 @@ describe('game-3d starter', () => {
 
   it('routes visible player passes through skinning and keeps the depth-only shadow pass', async () => {
     const outputs = await build(materialsPack);
-    expect(Object.keys(outputs)).toHaveLength(15);
+    expect(Object.keys(outputs)).toHaveLength(28);
+    for (const surface of [
+      'floor', 'wall', 'ceiling', 'lintel', 'door', 'trim', 'vault',
+      'climb', 'furniture', 'fixture', 'window', 'dark', 'shadow',
+    ]) {
+      expect(outputs[`material/surface-${surface}`]).toBeDefined();
+    }
     const playerLuminances: number[] = [];
     for (const key of ['material/player-body', 'material/player-cloth', 'material/player-accent', 'material/player-signal']) {
       const material = outputs[key] as {

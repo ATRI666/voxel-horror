@@ -1,0 +1,2274 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "PropBasin",
+        "PropBedBase",
+        "PropBedroomDeskLeg",
+        "PropBedroomDeskTop",
+        "PropBookshelf",
+        "PropClimbCrate",
+        "PropCoffeeTable",
+        "PropCrateSmall",
+        "PropDiningChair",
+        "PropDiningTable",
+        "PropDoorMain",
+        "PropHeadboard",
+        "PropKitchenCounter",
+        "PropMattress",
+        "PropMediaUnit",
+        "PropPillow",
+        "PropScareFigure",
+        "PropShoeCabinet",
+        "PropSofaBack",
+        "PropSofaBase",
+        "PropStudyCabinet",
+        "PropStudyDesk",
+        "PropToiletBowl",
+        "PropToiletCistern",
+        "PropVanity",
+        "PropVaultChest",
+        "PropWardrobe"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "horror_props.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropBasin"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropBedBase"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropBedroomDeskLeg"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropBedroomDeskTop"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropBookshelf"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropClimbCrate"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropCoffeeTable"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropCrateSmall"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropDiningChair"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropDiningTable"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropDoorMain"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropHeadboard"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropKitchenCounter"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropMattress"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropMediaUnit"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropPillow"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropScareFigure"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropShoeCabinet"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropSofaBack"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropSofaBase"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropStudyCabinet"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropStudyDesk"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropToiletBowl"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropToiletCistern"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropVanity"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropVaultChest"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropWardrobe"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:PropBasin": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fba6a6bf37",
+          "slotName": "AgedPorcelain",
+          "sourceKey": "material:AgedPorcelain"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fc4c8c8fe8",
+          "slotName": "ForgedIron",
+          "sourceKey": "material:ForgedIron"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fd65435f20",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:PropBedBase": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        }
+      ]
+    },
+    "mesh:PropBedroomDeskLeg": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        }
+      ]
+    },
+    "mesh:PropBedroomDeskTop": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        }
+      ]
+    },
+    "mesh:PropBookshelf": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-7900d0a00f59",
+          "slotName": "BookCrimson",
+          "sourceKey": "material:BookCrimson"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-790138c94067",
+          "slotName": "BookPages",
+          "sourceKey": "material:BookPages"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-79026992c662",
+          "slotName": "BookForest",
+          "sourceKey": "material:BookForest"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-79034061b70f",
+          "slotName": "BookOchre",
+          "sourceKey": "material:BookOchre"
+        }
+      ]
+    },
+    "mesh:PropClimbCrate": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-79040cea8186",
+          "slotName": "SagePaintWood",
+          "sourceKey": "material:SagePaintWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fc4c8c8fe8",
+          "slotName": "ForgedIron",
+          "sourceKey": "material:ForgedIron"
+        }
+      ]
+    },
+    "mesh:PropCoffeeTable": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        }
+      ]
+    },
+    "mesh:PropCrateSmall": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-790513e7dffe",
+          "slotName": "AgedPine",
+          "sourceKey": "material:AgedPine"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fc4c8c8fe8",
+          "slotName": "ForgedIron",
+          "sourceKey": "material:ForgedIron"
+        }
+      ]
+    },
+    "mesh:PropDiningChair": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-79065c3dda6e",
+          "slotName": "SofaCloth",
+          "sourceKey": "material:SofaCloth"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        }
+      ]
+    },
+    "mesh:PropDiningTable": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        }
+      ]
+    },
+    "mesh:PropDoorMain": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fc4c8c8fe8",
+          "slotName": "ForgedIron",
+          "sourceKey": "material:ForgedIron"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fd65435f20",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:PropHeadboard": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        }
+      ]
+    },
+    "mesh:PropKitchenCounter": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-79075ba1b3c3",
+          "slotName": "CounterStone",
+          "sourceKey": "material:CounterStone"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fd65435f20",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:PropMattress": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-790862f01771",
+          "slotName": "MattressLinen",
+          "sourceKey": "material:MattressLinen"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-7909b2f531f4",
+          "slotName": "BlanketWool",
+          "sourceKey": "material:BlanketWool"
+        }
+      ]
+    },
+    "mesh:PropMediaUnit": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fd65435f20",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:PropPillow": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-790aea7a16ff",
+          "slotName": "PillowLinen",
+          "sourceKey": "material:PillowLinen"
+        }
+      ]
+    },
+    "mesh:PropScareFigure": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-790b3a1dae85",
+          "slotName": "ScareShadow",
+          "sourceKey": "material:ScareShadow"
+        }
+      ]
+    },
+    "mesh:PropShoeCabinet": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fd65435f20",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:PropSofaBack": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-79065c3dda6e",
+          "slotName": "SofaCloth",
+          "sourceKey": "material:SofaCloth"
+        }
+      ]
+    },
+    "mesh:PropSofaBase": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-79065c3dda6e",
+          "slotName": "SofaCloth",
+          "sourceKey": "material:SofaCloth"
+        }
+      ]
+    },
+    "mesh:PropStudyCabinet": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fd65435f20",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:PropStudyDesk": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fd65435f20",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:PropToiletBowl": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fba6a6bf37",
+          "slotName": "AgedPorcelain",
+          "sourceKey": "material:AgedPorcelain"
+        }
+      ]
+    },
+    "mesh:PropToiletCistern": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fba6a6bf37",
+          "slotName": "AgedPorcelain",
+          "sourceKey": "material:AgedPorcelain"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fd65435f20",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:PropVanity": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-79075ba1b3c3",
+          "slotName": "CounterStone",
+          "sourceKey": "material:CounterStone"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fd65435f20",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:PropVaultChest": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fc4c8c8fe8",
+          "slotName": "ForgedIron",
+          "sourceKey": "material:ForgedIron"
+        }
+      ]
+    },
+    "mesh:PropWardrobe": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+          "slotName": "DarkWalnut",
+          "sourceKey": "material:DarkWalnut"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+          "slotName": "OakWood",
+          "sourceKey": "material:OakWood"
+        },
+        {
+          "defaultMaterialGuid": "01a236d9-cefe-702c-812f-78fd65435f20",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07bf4f70ee7a",
+      "kind": "mesh",
+      "name": "PropBasin",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:PropBasin"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07c05cb6d60b",
+      "kind": "mesh",
+      "name": "PropBedBase",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:PropBedBase"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07c1106a71fd",
+      "kind": "mesh",
+      "name": "PropBedroomDeskLeg",
+      "sourceIndex": 2,
+      "sourceKey": "mesh:PropBedroomDeskLeg"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07c2530cbf59",
+      "kind": "mesh",
+      "name": "PropBedroomDeskTop",
+      "sourceIndex": 3,
+      "sourceKey": "mesh:PropBedroomDeskTop"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07c3262501e8",
+      "kind": "mesh",
+      "name": "PropBookshelf",
+      "sourceIndex": 4,
+      "sourceKey": "mesh:PropBookshelf"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07c42b6feece",
+      "kind": "mesh",
+      "name": "PropClimbCrate",
+      "sourceIndex": 5,
+      "sourceKey": "mesh:PropClimbCrate"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07c5ae50e16c",
+      "kind": "mesh",
+      "name": "PropCoffeeTable",
+      "sourceIndex": 6,
+      "sourceKey": "mesh:PropCoffeeTable"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07c64a63fb5d",
+      "kind": "mesh",
+      "name": "PropCrateSmall",
+      "sourceIndex": 7,
+      "sourceKey": "mesh:PropCrateSmall"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07c73711a2a4",
+      "kind": "mesh",
+      "name": "PropDiningChair",
+      "sourceIndex": 8,
+      "sourceKey": "mesh:PropDiningChair"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07c809491f25",
+      "kind": "mesh",
+      "name": "PropDiningTable",
+      "sourceIndex": 9,
+      "sourceKey": "mesh:PropDiningTable"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07c928432c28",
+      "kind": "mesh",
+      "name": "PropDoorMain",
+      "sourceIndex": 10,
+      "sourceKey": "mesh:PropDoorMain"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07cad2a510d1",
+      "kind": "mesh",
+      "name": "PropHeadboard",
+      "sourceIndex": 11,
+      "sourceKey": "mesh:PropHeadboard"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07cbfe3ee95b",
+      "kind": "mesh",
+      "name": "PropKitchenCounter",
+      "sourceIndex": 12,
+      "sourceKey": "mesh:PropKitchenCounter"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07cc001e9b90",
+      "kind": "mesh",
+      "name": "PropMattress",
+      "sourceIndex": 13,
+      "sourceKey": "mesh:PropMattress"
+    },
+    {
+      "guid": "01a236d9-cefd-7099-9df7-07cd4c60512c",
+      "kind": "mesh",
+      "name": "PropMediaUnit",
+      "sourceIndex": 14,
+      "sourceKey": "mesh:PropMediaUnit"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78efaacdcd19",
+      "kind": "mesh",
+      "name": "PropPillow",
+      "sourceIndex": 15,
+      "sourceKey": "mesh:PropPillow"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78f0ab32e98c",
+      "kind": "mesh",
+      "name": "PropScareFigure",
+      "sourceIndex": 16,
+      "sourceKey": "mesh:PropScareFigure"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78f161bfbc85",
+      "kind": "mesh",
+      "name": "PropShoeCabinet",
+      "sourceIndex": 17,
+      "sourceKey": "mesh:PropShoeCabinet"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78f2058b426d",
+      "kind": "mesh",
+      "name": "PropSofaBack",
+      "sourceIndex": 18,
+      "sourceKey": "mesh:PropSofaBack"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78f34e737ad2",
+      "kind": "mesh",
+      "name": "PropSofaBase",
+      "sourceIndex": 19,
+      "sourceKey": "mesh:PropSofaBase"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78f45f6b6981",
+      "kind": "mesh",
+      "name": "PropStudyCabinet",
+      "sourceIndex": 20,
+      "sourceKey": "mesh:PropStudyCabinet"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78f5537b1ba0",
+      "kind": "mesh",
+      "name": "PropStudyDesk",
+      "sourceIndex": 21,
+      "sourceKey": "mesh:PropStudyDesk"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78f64dc6eea2",
+      "kind": "mesh",
+      "name": "PropToiletBowl",
+      "sourceIndex": 22,
+      "sourceKey": "mesh:PropToiletBowl"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78f7a2d812d2",
+      "kind": "mesh",
+      "name": "PropToiletCistern",
+      "sourceIndex": 23,
+      "sourceKey": "mesh:PropToiletCistern"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78f8951403c8",
+      "kind": "mesh",
+      "name": "PropVanity",
+      "sourceIndex": 24,
+      "sourceKey": "mesh:PropVanity"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78f9e6533abc",
+      "kind": "mesh",
+      "name": "PropVaultChest",
+      "sourceIndex": 25,
+      "sourceKey": "mesh:PropVaultChest"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78fa756048aa",
+      "kind": "mesh",
+      "name": "PropWardrobe",
+      "sourceIndex": 26,
+      "sourceKey": "mesh:PropWardrobe"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78fba6a6bf37",
+      "kind": "material",
+      "name": "AgedPorcelain",
+      "sourceIndex": 0,
+      "sourceKey": "material:AgedPorcelain"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78fc4c8c8fe8",
+      "kind": "material",
+      "name": "ForgedIron",
+      "sourceIndex": 1,
+      "sourceKey": "material:ForgedIron"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78fd65435f20",
+      "kind": "material",
+      "name": "AgedBrass",
+      "sourceIndex": 2,
+      "sourceKey": "material:AgedBrass"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78fe5f2e0805",
+      "kind": "material",
+      "name": "DarkWalnut",
+      "sourceIndex": 3,
+      "sourceKey": "material:DarkWalnut"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-78ff1af50e74",
+      "kind": "material",
+      "name": "OakWood",
+      "sourceIndex": 4,
+      "sourceKey": "material:OakWood"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7900d0a00f59",
+      "kind": "material",
+      "name": "BookCrimson",
+      "sourceIndex": 5,
+      "sourceKey": "material:BookCrimson"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-790138c94067",
+      "kind": "material",
+      "name": "BookPages",
+      "sourceIndex": 6,
+      "sourceKey": "material:BookPages"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79026992c662",
+      "kind": "material",
+      "name": "BookForest",
+      "sourceIndex": 7,
+      "sourceKey": "material:BookForest"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79034061b70f",
+      "kind": "material",
+      "name": "BookOchre",
+      "sourceIndex": 8,
+      "sourceKey": "material:BookOchre"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79040cea8186",
+      "kind": "material",
+      "name": "SagePaintWood",
+      "sourceIndex": 9,
+      "sourceKey": "material:SagePaintWood"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-790513e7dffe",
+      "kind": "material",
+      "name": "AgedPine",
+      "sourceIndex": 10,
+      "sourceKey": "material:AgedPine"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79065c3dda6e",
+      "kind": "material",
+      "name": "SofaCloth",
+      "sourceIndex": 11,
+      "sourceKey": "material:SofaCloth"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79075ba1b3c3",
+      "kind": "material",
+      "name": "CounterStone",
+      "sourceIndex": 12,
+      "sourceKey": "material:CounterStone"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-790862f01771",
+      "kind": "material",
+      "name": "MattressLinen",
+      "sourceIndex": 13,
+      "sourceKey": "material:MattressLinen"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7909b2f531f4",
+      "kind": "material",
+      "name": "BlanketWool",
+      "sourceIndex": 14,
+      "sourceKey": "material:BlanketWool"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-790aea7a16ff",
+      "kind": "material",
+      "name": "PillowLinen",
+      "sourceIndex": 15,
+      "sourceKey": "material:PillowLinen"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-790b3a1dae85",
+      "kind": "material",
+      "name": "ScareShadow",
+      "sourceIndex": 16,
+      "sourceKey": "material:ScareShadow"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-790cc7d9079b",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-790dcbd7be29",
+      "kind": "texture",
+      "name": "AgedPorcelain_nrm",
+      "sourceIndex": 0,
+      "sourceKey": "texture:AgedPorcelain_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-790e4feaa7b8",
+      "kind": "texture",
+      "name": "AgedPorcelain_col",
+      "sourceIndex": 1,
+      "sourceKey": "texture:AgedPorcelain_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-790f3de4f98b",
+      "kind": "texture",
+      "name": "AgedPorcelain_rough",
+      "sourceIndex": 2,
+      "sourceKey": "texture:AgedPorcelain_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-791085015aa0",
+      "kind": "texture",
+      "name": "ForgedIron_nrm",
+      "sourceIndex": 3,
+      "sourceKey": "texture:ForgedIron_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-791127ac9af1",
+      "kind": "texture",
+      "name": "ForgedIron_col",
+      "sourceIndex": 4,
+      "sourceKey": "texture:ForgedIron_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7912b2d6de76",
+      "kind": "texture",
+      "name": "ForgedIron_rough",
+      "sourceIndex": 5,
+      "sourceKey": "texture:ForgedIron_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79131478d5c0",
+      "kind": "texture",
+      "name": "AgedBrass_nrm",
+      "sourceIndex": 6,
+      "sourceKey": "texture:AgedBrass_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7914550dd5ec",
+      "kind": "texture",
+      "name": "AgedBrass_col",
+      "sourceIndex": 7,
+      "sourceKey": "texture:AgedBrass_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7915bf20c4d5",
+      "kind": "texture",
+      "name": "AgedBrass_rough",
+      "sourceIndex": 8,
+      "sourceKey": "texture:AgedBrass_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79162d17ab67",
+      "kind": "texture",
+      "name": "DarkWalnut_nrm",
+      "sourceIndex": 9,
+      "sourceKey": "texture:DarkWalnut_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79171221645b",
+      "kind": "texture",
+      "name": "DarkWalnut_col",
+      "sourceIndex": 10,
+      "sourceKey": "texture:DarkWalnut_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7918cec05519",
+      "kind": "texture",
+      "name": "DarkWalnut_rough",
+      "sourceIndex": 11,
+      "sourceKey": "texture:DarkWalnut_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7919223bb0d0",
+      "kind": "texture",
+      "name": "OakWood_nrm",
+      "sourceIndex": 12,
+      "sourceKey": "texture:OakWood_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-791af53a20be",
+      "kind": "texture",
+      "name": "OakWood_col",
+      "sourceIndex": 13,
+      "sourceKey": "texture:OakWood_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-791b8e99c9cd",
+      "kind": "texture",
+      "name": "OakWood_rough",
+      "sourceIndex": 14,
+      "sourceKey": "texture:OakWood_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-791cdf0b239c",
+      "kind": "texture",
+      "name": "BookCrimson_nrm",
+      "sourceIndex": 15,
+      "sourceKey": "texture:BookCrimson_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-791d957e667d",
+      "kind": "texture",
+      "name": "BookCrimson_col",
+      "sourceIndex": 16,
+      "sourceKey": "texture:BookCrimson_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-791e1166d033",
+      "kind": "texture",
+      "name": "BookCrimson_rough",
+      "sourceIndex": 17,
+      "sourceKey": "texture:BookCrimson_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-791f52b90baa",
+      "kind": "texture",
+      "name": "BookPages_nrm",
+      "sourceIndex": 18,
+      "sourceKey": "texture:BookPages_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-792067145662",
+      "kind": "texture",
+      "name": "BookPages_col",
+      "sourceIndex": 19,
+      "sourceKey": "texture:BookPages_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79213238693f",
+      "kind": "texture",
+      "name": "BookPages_rough",
+      "sourceIndex": 20,
+      "sourceKey": "texture:BookPages_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79226b0d2968",
+      "kind": "texture",
+      "name": "BookForest_nrm",
+      "sourceIndex": 21,
+      "sourceKey": "texture:BookForest_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7923e6ba8a03",
+      "kind": "texture",
+      "name": "BookForest_col",
+      "sourceIndex": 22,
+      "sourceKey": "texture:BookForest_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7924e94fe5bb",
+      "kind": "texture",
+      "name": "BookForest_rough",
+      "sourceIndex": 23,
+      "sourceKey": "texture:BookForest_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79253673041a",
+      "kind": "texture",
+      "name": "BookOchre_nrm",
+      "sourceIndex": 24,
+      "sourceKey": "texture:BookOchre_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79265d536313",
+      "kind": "texture",
+      "name": "BookOchre_col",
+      "sourceIndex": 25,
+      "sourceKey": "texture:BookOchre_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7927916be065",
+      "kind": "texture",
+      "name": "BookOchre_rough",
+      "sourceIndex": 26,
+      "sourceKey": "texture:BookOchre_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7928b3960d68",
+      "kind": "texture",
+      "name": "SagePaintWood_nrm",
+      "sourceIndex": 27,
+      "sourceKey": "texture:SagePaintWood_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-792915be6a60",
+      "kind": "texture",
+      "name": "SagePaintWood_col",
+      "sourceIndex": 28,
+      "sourceKey": "texture:SagePaintWood_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-792aafd164fc",
+      "kind": "texture",
+      "name": "SagePaintWood_rough",
+      "sourceIndex": 29,
+      "sourceKey": "texture:SagePaintWood_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-792b3452ca9c",
+      "kind": "texture",
+      "name": "AgedPine_nrm",
+      "sourceIndex": 30,
+      "sourceKey": "texture:AgedPine_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-792c2ab75736",
+      "kind": "texture",
+      "name": "AgedPine_col",
+      "sourceIndex": 31,
+      "sourceKey": "texture:AgedPine_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-792d35195115",
+      "kind": "texture",
+      "name": "AgedPine_rough",
+      "sourceIndex": 32,
+      "sourceKey": "texture:AgedPine_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-792e797092ca",
+      "kind": "texture",
+      "name": "SofaCloth_nrm",
+      "sourceIndex": 33,
+      "sourceKey": "texture:SofaCloth_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-792f171dce6e",
+      "kind": "texture",
+      "name": "SofaCloth_col",
+      "sourceIndex": 34,
+      "sourceKey": "texture:SofaCloth_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79306cb31759",
+      "kind": "texture",
+      "name": "SofaCloth_rough",
+      "sourceIndex": 35,
+      "sourceKey": "texture:SofaCloth_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7931ce00ce55",
+      "kind": "texture",
+      "name": "CounterStone_nrm",
+      "sourceIndex": 36,
+      "sourceKey": "texture:CounterStone_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7932105f6f58",
+      "kind": "texture",
+      "name": "CounterStone_col",
+      "sourceIndex": 37,
+      "sourceKey": "texture:CounterStone_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79332181a5a5",
+      "kind": "texture",
+      "name": "CounterStone_rough",
+      "sourceIndex": 38,
+      "sourceKey": "texture:CounterStone_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79340adce812",
+      "kind": "texture",
+      "name": "MattressLinen_nrm",
+      "sourceIndex": 39,
+      "sourceKey": "texture:MattressLinen_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7935a915e7f9",
+      "kind": "texture",
+      "name": "MattressLinen_col",
+      "sourceIndex": 40,
+      "sourceKey": "texture:MattressLinen_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79367c49bfa2",
+      "kind": "texture",
+      "name": "MattressLinen_rough",
+      "sourceIndex": 41,
+      "sourceKey": "texture:MattressLinen_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-7937108cd445",
+      "kind": "texture",
+      "name": "BlanketWool_nrm",
+      "sourceIndex": 42,
+      "sourceKey": "texture:BlanketWool_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79387c348f8d",
+      "kind": "texture",
+      "name": "BlanketWool_col",
+      "sourceIndex": 43,
+      "sourceKey": "texture:BlanketWool_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79390437f6b2",
+      "kind": "texture",
+      "name": "BlanketWool_rough",
+      "sourceIndex": 44,
+      "sourceKey": "texture:BlanketWool_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-793a31d0edd4",
+      "kind": "texture",
+      "name": "PillowLinen_nrm",
+      "sourceIndex": 45,
+      "sourceKey": "texture:PillowLinen_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-793b077210b1",
+      "kind": "texture",
+      "name": "PillowLinen_col",
+      "sourceIndex": 46,
+      "sourceKey": "texture:PillowLinen_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-793cf0bcebde",
+      "kind": "texture",
+      "name": "PillowLinen_rough",
+      "sourceIndex": 47,
+      "sourceKey": "texture:PillowLinen_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-793d400fd762",
+      "kind": "texture",
+      "name": "ScareShadow_nrm",
+      "sourceIndex": 48,
+      "sourceKey": "texture:ScareShadow_nrm"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-793efc3f9648",
+      "kind": "texture",
+      "name": "ScareShadow_col",
+      "sourceIndex": 49,
+      "sourceKey": "texture:ScareShadow_col"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-793f9e7b7926",
+      "kind": "texture",
+      "name": "ScareShadow_rough",
+      "sourceIndex": 50,
+      "sourceKey": "texture:ScareShadow_rough"
+    },
+    {
+      "guid": "01a236d9-cefe-702c-812f-79402a89702d",
+      "kind": "sampler",
+      "sourceIndex": 0,
+      "sourceKey": "sampler"
+    }
+  ]
+}
