@@ -8,12 +8,13 @@ import { quat } from '@forgeax/engine/math'
 import { AssetGuid } from '@forgeax/engine/pack/guid'
 import { definePack, definePackageId } from '@forgeax/engine/pack/source'
 import type { Plugin } from '@forgeax/engine/plugin'
-import { ANTIALIAS_FXAA, Camera, DirectionalLight, DirectionalShadowFilterValue, Materials, MeshFilter, MeshRenderer, perspective, PointLight, ShadowParticipation } from '@forgeax/engine/render'
+import { ANTIALIAS_FXAA, Camera, DirectionalLight, DirectionalShadowFilterValue, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, perspective, PointLight, ShadowParticipation, Skylight, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render'
 import { ChildOf, Name, PROPAGATE_TRANSFORMS_SYSTEM, readPresentationWorldMatrix, sceneEntity, Transform, worldDespawnScene, worldResolveSceneEntity } from '@forgeax/engine/scene'
 import { ok, RenderQueue, type SceneAsset, type SceneEntity } from '@forgeax/engine/types'
 import { blocks, crawlAnimationAt, defaultLookSensitivity, door, houseInteraction, lookSettingsChannel, mantleReachEnd, maxLookSensitivity, minLookSensitivity, spawn, standingHeight, startPlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
 import { frontDoor, houseChannel, houseDecor, houseEntrance, houseLights, sisterDoor } from '../src/house-blockout.ts'
 import { doorSwingAt, makeScareSetup, scareCamera, scareChannel, scareDoor, scareOverlay, type Look, type ScareSetup } from '../src/scare.ts'
+import { assetGuid, PACKAGE_IDS } from './shared/asset-refs.ts'
 
 const packageId = definePackageId('682eec1a-8b2d-4c1e-9a15-ebecc2c9f358')
 const sceneKey = 'scene/graybox'
@@ -74,21 +75,167 @@ const houseSurfaces = {
   shadow: [0.001, 0.001, 0.001, 1],
 } as const satisfies Record<Block['surface'], readonly number[]>
 
+// Each Block['surface'] binds via MeshRenderer.materials to PACKAGE_IDS.materials (`material/surface-*`),
+// with ceiling blocks routed to `material/surface-ceiling` so overhead plaster stays distinct from floors.
+const surfaceMaterialKeys = {
+  floor: 'material/surface-floor',
+  wall: 'material/surface-wall',
+  lintel: 'material/surface-lintel',
+  door: 'material/surface-door',
+  trim: 'material/surface-trim',
+  vault: 'material/surface-vault',
+  climb: 'material/surface-climb',
+  furniture: 'material/surface-furniture',
+  fixture: 'material/surface-fixture',
+  window: 'material/surface-window',
+  dark: 'material/surface-dark',
+  shadow: 'material/surface-shadow',
+} as const satisfies Record<Block['surface'], string>
+
+const surfaceMaterialGuid = (block: Block) => {
+  const key = block.surface === 'floor' && block.id.includes('ceiling')
+    ? 'material/surface-ceiling'
+    : surfaceMaterialKeys[block.surface]
+  return AssetGuid.format(assetGuid(PACKAGE_IDS.materials, key))
+}
+
+type LampTuning = { readonly color?: Vec3, readonly intensity?: number, readonly range?: number, readonly decay?: number }
+const houseLampTuning: Record<string, LampTuning> = {
+  'house-link-light': { color: [0.72, 0.78, 0.94], intensity: 6.5, range: 7 },
+  'house-2f-bedroom-light': { color: [1, 0.66, 0.34], intensity: 12, range: 8.5 },
+  'house-2f-bedroom-bed-light': { color: [1, 0.62, 0.3], intensity: 11, range: 8.5 },
+  'house-2f-bedroom-wardrobe-light': { color: [0.95, 0.62, 0.3], intensity: 9.5, range: 8 },
+  'house-2f-bedroom-passage-light': { color: [0.85, 0.72, 0.56], intensity: 8.5, range: 7.5 },
+  'house-2f-bedroom-ensuite-light': { color: [0.58, 0.78, 0.9], intensity: 10, range: 8 },
+  'house-2f-hall-west-light': { color: [0.95, 0.68, 0.42], intensity: 8.5, range: 7.5 },
+  'house-2f-hall-east-light': { color: [0.76, 0.82, 0.94], intensity: 8, range: 7.5 },
+  'house-2f-study-light': { color: [1, 0.64, 0.32], intensity: 9, range: 8 },
+  'house-stair-light': { color: [0.64, 0.76, 0.92], intensity: 9.5, range: 8.5 },
+  'house-1f-living-light': { color: [1, 0.66, 0.34], intensity: 14, range: 10 },
+  'house-1f-dining-light': { color: [1, 0.7, 0.42], intensity: 13.5, range: 9.5 },
+  'house-1f-kitchen-light': { color: [0.64, 0.82, 0.88], intensity: 11, range: 8.5 },
+  'house-1f-foyer-light': { color: [0.95, 0.66, 0.38], intensity: 8, range: 7.5 },
+  'house-1f-exit-hall-light': { color: [0.86, 0.74, 0.6], intensity: 7, range: 7 },
+  'house-1f-front-door-light': { color: [1, 0.34, 0.18], intensity: 9, range: 6.5 },
+}
+
+const HERO_MESH_GUIDS = {
+  PropBasin: '01a236d9-cefd-7099-9df7-07bf4f70ee7a',
+  PropBedBase: '01a236d9-cefd-7099-9df7-07c05cb6d60b',
+  PropBedroomDeskLeg: '01a236d9-cefd-7099-9df7-07c1106a71fd',
+  PropBedroomDeskTop: '01a236d9-cefd-7099-9df7-07c2530cbf59',
+  PropBookshelf: '01a236d9-cefd-7099-9df7-07c3262501e8',
+  PropClimbCrate: '01a236d9-cefd-7099-9df7-07c42b6feece',
+  PropCoffeeTable: '01a236d9-cefd-7099-9df7-07c5ae50e16c',
+  PropCrateSmall: '01a236d9-cefd-7099-9df7-07c64a63fb5d',
+  PropDiningChair: '01a236d9-cefd-7099-9df7-07c73711a2a4',
+  PropDiningTable: '01a236d9-cefd-7099-9df7-07c809491f25',
+  PropDoorMain: '01a236d9-cefd-7099-9df7-07c928432c28',
+  PropHeadboard: '01a236d9-cefd-7099-9df7-07cad2a510d1',
+  PropKitchenCounter: '01a236d9-cefd-7099-9df7-07cbfe3ee95b',
+  PropMattress: '01a236d9-cefd-7099-9df7-07cc001e9b90',
+  PropMediaUnit: '01a236d9-cefd-7099-9df7-07cd4c60512c',
+  PropPillow: '01a236d9-cefe-702c-812f-78efaacdcd19',
+  PropScareFigure: '01a236d9-cefe-702c-812f-78f0ab32e98c',
+  PropShoeCabinet: '01a236d9-cefe-702c-812f-78f161bfbc85',
+  PropSofaBack: '01a236d9-cefe-702c-812f-78f2058b426d',
+  PropSofaBase: '01a236d9-cefe-702c-812f-78f34e737ad2',
+  PropStudyCabinet: '01a236d9-cefe-702c-812f-78f45f6b6981',
+  PropStudyDesk: '01a236d9-cefe-702c-812f-78f5537b1ba0',
+  PropToiletBowl: '01a236d9-cefe-702c-812f-78f64dc6eea2',
+  PropToiletCistern: '01a236d9-cefe-702c-812f-78f7a2d812d2',
+  PropVanity: '01a236d9-cefe-702c-812f-78f8951403c8',
+  PropVaultChest: '01a236d9-cefe-702c-812f-78f9e6533abc',
+  PropWardrobe: '01a236d9-cefe-702c-812f-78fa756048aa',
+} as const
+
+type HeroPropOverride = {
+  readonly mesh: string
+  readonly scale?: Vec3
+  readonly quat?: readonly [number, number, number, number]
+  readonly useSurfaceMaterial?: boolean
+}
+
+const Y90: readonly [number, number, number, number] = [0, Math.SQRT1_2, 0, Math.SQRT1_2]
+const Y180: readonly [number, number, number, number] = [0, 1, 0, 0]
+
+const HERO_PROP_OVERRIDES: Record<string, HeroPropOverride> = {
+  door: { mesh: HERO_MESH_GUIDS.PropDoorMain },
+  'house-link-door': { mesh: HERO_MESH_GUIDS.PropDoorMain, scale: [1.28 / 1.5, 2.16 / 2.2, 0.16 / 0.22] },
+  'house-2f-sister-door': { mesh: HERO_MESH_GUIDS.PropDoorMain, scale: [0.98 / 1.5, 2.16 / 2.2, 0.16 / 0.22] },
+  'house-1f-front-door': { mesh: HERO_MESH_GUIDS.PropDoorMain, quat: Y90, scale: [1.1 / 1.5, 2.16 / 2.2, 0.16 / 0.22] },
+  'practice-platform': { mesh: HERO_MESH_GUIDS.PropClimbCrate },
+  'high-platform': { mesh: HERO_MESH_GUIDS.PropClimbCrate, scale: [1, 1.34 / 1.14, 1.18 / 1.12] },
+  'low-barrier': { mesh: HERO_MESH_GUIDS.PropVaultChest },
+  'house-1f-living-vault': { mesh: HERO_MESH_GUIDS.PropVaultChest, quat: Y90, scale: [2.69 / 1.36, 0.65 / 0.86, 0.51 / 0.48] },
+  'house-1f-kitchen-climb': { mesh: HERO_MESH_GUIDS.PropClimbCrate, quat: Y90, scale: [2.93 / 1.36, 1.23 / 1.14, 0.92 / 1.12] },
+  'house-2f-bedroom-bed-base': { mesh: HERO_MESH_GUIDS.PropBedBase },
+  'house-2f-bedroom-mattress': { mesh: HERO_MESH_GUIDS.PropMattress },
+  'house-2f-bedroom-headboard': { mesh: HERO_MESH_GUIDS.PropHeadboard },
+  'house-2f-bedroom-pillow': { mesh: HERO_MESH_GUIDS.PropPillow },
+  'house-2f-bedroom-wardrobe': { mesh: HERO_MESH_GUIDS.PropWardrobe },
+  'house-2f-bedroom-desk-top': { mesh: HERO_MESH_GUIDS.PropBedroomDeskTop },
+  'house-2f-bedroom-desk-left': { mesh: HERO_MESH_GUIDS.PropBedroomDeskLeg },
+  'house-2f-bedroom-desk-right': { mesh: HERO_MESH_GUIDS.PropBedroomDeskLeg },
+  'house-2f-bedroom-ensuite-vanity': { mesh: HERO_MESH_GUIDS.PropVanity },
+  'house-2f-bedroom-ensuite-basin': { mesh: HERO_MESH_GUIDS.PropBasin },
+  'house-2f-bedroom-ensuite-toilet': { mesh: HERO_MESH_GUIDS.PropToiletBowl },
+  'house-2f-bedroom-ensuite-cistern': { mesh: HERO_MESH_GUIDS.PropToiletCistern },
+  'house-2f-study-desk': { mesh: HERO_MESH_GUIDS.PropStudyDesk },
+  'house-2f-study-bookshelf': { mesh: HERO_MESH_GUIDS.PropBookshelf },
+  'house-2f-study-cabinet': { mesh: HERO_MESH_GUIDS.PropStudyCabinet },
+  'house-2f-study-crate': { mesh: HERO_MESH_GUIDS.PropCrateSmall },
+  'house-1f-living-sofa-base': { mesh: HERO_MESH_GUIDS.PropSofaBase },
+  'house-1f-living-sofa-back': { mesh: HERO_MESH_GUIDS.PropSofaBack },
+  'house-1f-living-coffee-table': { mesh: HERO_MESH_GUIDS.PropCoffeeTable },
+  'house-1f-living-media-unit': { mesh: HERO_MESH_GUIDS.PropMediaUnit },
+  'house-1f-dining-table': { mesh: HERO_MESH_GUIDS.PropDiningTable },
+  'house-1f-dining-chair-0': { mesh: HERO_MESH_GUIDS.PropDiningChair },
+  'house-1f-dining-chair-1': { mesh: HERO_MESH_GUIDS.PropDiningChair },
+  'house-1f-dining-chair-2': { mesh: HERO_MESH_GUIDS.PropDiningChair, quat: Y180 },
+  'house-1f-dining-chair-3': { mesh: HERO_MESH_GUIDS.PropDiningChair, quat: Y180 },
+  'house-1f-kitchen-counter': { mesh: HERO_MESH_GUIDS.PropKitchenCounter },
+  'house-1f-foyer-shoe-cabinet': { mesh: HERO_MESH_GUIDS.PropShoeCabinet },
+  'house-scare-shadow': { mesh: HERO_MESH_GUIDS.PropScareFigure, useSurfaceMaterial: true },
+}
+
 function box(block: Block, surface: string = block.id.startsWith('house-') ? `house-${block.surface}` : block.surface): SceneEntity {
+  const hero = HERO_PROP_OVERRIDES[block.id]
+  if (hero !== undefined) {
+    // Keep frontEntity as a clean unrotated Transform root so the scare door-swing animation
+    // rotates around the north jamb without clobbering the PropDoorMain Y90 orientation.
+    if (block.id === frontDoor.id) {
+      return { components: {
+        Name: { value: block.id },
+        Transform: { pos: block.center },
+      } }
+    }
+    return { components: {
+      Name: { value: block.id },
+      Transform: {
+        pos: block.center,
+        scale: hero.scale ?? [1, 1, 1],
+        ...(hero.quat === undefined ? {} : { quat: hero.quat }),
+      },
+      MeshFilter: { assetHandle: hero.mesh },
+      MeshRenderer: { materials: hero.useSurfaceMaterial ? [surfaceMaterialGuid(block)] : [] },
+      ShadowParticipation: { cast: block.surface !== 'shadow', receive: true },
+    } }
+  }
   return { components: {
     Name: { value: block.id },
     Transform: { pos: block.center, scale: block.size },
     MeshFilter: { assetHandle: guidText(`mesh/${surface}`) },
-    MeshRenderer: { materials: [] },
+    MeshRenderer: { materials: [block.id === collarKey ? guidText(`material/${surface}`) : surfaceMaterialGuid(block)] },
     ShadowParticipation: { cast: block.surface === 'climb' || block.surface === 'vault', receive: true },
   } }
 }
 
-function lamp(name: string, pos: Vec3, color: Vec3, intensity: number): SceneEntity {
+function lamp(name: string, pos: Vec3, color: Vec3, intensity: number, range = 7.5, decay = 1.65): SceneEntity {
   return { components: {
     Name: { value: name },
     Transform: { pos },
-    PointLight: { color, intensity, range: 7 },
+    PointLight: { color, intensity, range, decay },
   } }
 }
 
@@ -115,7 +262,29 @@ function makeScene(): SceneAsset {
   const entities: Record<string, SceneEntity> = Object.fromEntries(
     [...blocks, door, houseEntrance, sisterDoor, frontDoor, ...houseDecor].map(block => [block.id, box(block)]),
   )
-  for (const [id, pos, color, intensity] of houseLights) entities[id] = lamp(id, pos, color, intensity)
+  for (const [id, pos, color, intensity] of houseLights) {
+    const tuned = houseLampTuning[id]
+    entities[id] = lamp(id, pos, tuned?.color ?? color, tuned?.intensity ?? intensity, tuned?.range ?? 7.5, tuned?.decay ?? 1.65)
+  }
+  const frontLeaf = HERO_PROP_OVERRIDES[frontDoor.id]
+  if (frontLeaf !== undefined) {
+    entities[`${frontDoor.id}-leaf`] = { components: {
+      Name: { value: `${frontDoor.id}-leaf` },
+      ChildOf: { parent: frontDoor.id },
+      Transform: {
+        pos: [0, 0, 0],
+        scale: frontLeaf.scale ?? [1, 1, 1],
+        ...(frontLeaf.quat === undefined ? {} : { quat: frontLeaf.quat }),
+      },
+      MeshFilter: { assetHandle: frontLeaf.mesh },
+      MeshRenderer: { materials: [] },
+      ShadowParticipation: { cast: true, receive: true },
+    } }
+  }
+  entities['house-2f-bedroom-moon-spill'] = lamp('Bedroom window moonlight', [-3.0, 1.85, 6.2], [0.44, 0.6, 0.92], 4.5, 5.8, 1.6)
+  entities['house-2f-bedroom-lamp-accent'] = lamp('Bedroom bedside accent', [-7.2, 0.95, 5.95], [1, 0.56, 0.24], 5, 5.2, 1.6)
+  entities['house-1f-living-sofa-accent'] = lamp('Living room sofa accent', [-2.3, -0.65, 14.3], [1, 0.62, 0.3], 8, 7.5, 1.65)
+  entities['house-1f-dining-moon-spill'] = lamp('Dining window moonlight', [-2.6, -1.1, 6.4], [0.44, 0.6, 0.92], 4.5, 5.8, 1.6)
   entities[brotherBodyKey] = { components: {
     Name: { value: 'Brother first-person body' },
     Transform: brotherBodyTransform(startPlayer()),
@@ -137,19 +306,33 @@ function makeScene(): SceneAsset {
   entities.camera = { components: {
     Name: { value: 'First-person camera' },
     Transform: { pos: [spawn.x, standingHeight - 0.12, spawn.z] },
-    Camera: { ...perspective({ fov: Math.PI / 2.7, aspect: 16 / 9, near: 0.04, far: 32 }), antialias: ANTIALIAS_FXAA, clearColor: [0.015, 0.022, 0.03, 1] },
-  } }
-  entities.fill = { components: {
-    Name: { value: 'Side overhead light' },
-    DirectionalLight: {
-      direction: [-0.65, -0.74, -0.18], color: [0.9, 0.92, 1], intensity: 0.95,
-      castShadow: true, shadowDistance: 24, shadowFilter: DirectionalShadowFilterValue.pcfSoft,
+    Camera: {
+      ...perspective({ fov: Math.PI / 2.7, aspect: 16 / 9, near: 0.04, far: 32 }),
+      tonemap: TONEMAP_ACES_FILMIC,
+      exposure: 1.18,
+      antialias: ANTIALIAS_FXAA,
+      clearColor: [0.012, 0.016, 0.024, 1],
     },
   } }
-  entities.spawnlight = lamp('Spawn room light', [0.9, 2.55, 0.8], [0.87, 0.87, 0.8], 18)
-  entities.crawllight = lamp('Low passage light', [0, 2.42, -6.35], [1, 0.59, 0.31], 19)
-  entities.doorlight = lamp('Door light', [0, 2.55, -10.9], [1, 0.56, 0.37], 14)
-  entities.exitlight = lamp('Exit room light', [0, 2.6, -14.3], [0.55, 0.92, 0.83], 22)
+  entities.skylight = { components: {
+    Name: { value: 'Night ambient skylight' },
+    Skylight: { color: [0.2, 0.25, 0.33], groundColor: [0.08, 0.068, 0.058], intensity: 0.34 },
+  } }
+  entities.fog = { components: {
+    Name: { value: 'Interior haze' },
+    Fog: { mode: FogModeValue.exp2, color: [0.012, 0.016, 0.024], density: 0.036 },
+  } }
+  entities.fill = { components: {
+    Name: { value: 'Moonlight directional fill' },
+    DirectionalLight: {
+      direction: [-0.65, -0.74, -0.18], color: [0.48, 0.58, 0.8], intensity: 0.3,
+      castShadow: true, shadowDistance: 36, shadowFilter: DirectionalShadowFilterValue.pcfSoft,
+    },
+  } }
+  entities.spawnlight = lamp('Spawn room light', [0.9, 2.55, 0.8], [0.96, 0.78, 0.54], 14, 8.5, 1.65)
+  entities.crawllight = lamp('Low passage light', [0, 2.42, -6.35], [1, 0.56, 0.26], 13, 8, 1.65)
+  entities.doorlight = lamp('Door light', [0, 2.55, -10.9], [1, 0.52, 0.3], 11, 7.5, 1.65)
+  entities.exitlight = lamp('Exit room light', [0, 2.6, -14.3], [0.48, 0.84, 0.78], 14, 8.5, 1.65)
   for (let row = 0; row < 5; row++) {
     for (let col = 0; col < 6; col++) {
       const id = `practice-tile-${row}-${col}`
@@ -507,7 +690,7 @@ export default definePack({
   packageId,
   name: 'Voxel Horror / Graybox',
   plugins: true,
-  sceneComponents: [Camera, ChildOf, DirectionalLight, MeshFilter, MeshRenderer, Name, PointLight, ShadowParticipation, Transform],
+  sceneComponents: [Camera, ChildOf, DirectionalLight, Fog, MeshFilter, MeshRenderer, Name, PointLight, ShadowParticipation, Skylight, Transform],
   build: () => {
     const cube = createBoxGeometry(1, 1, 1)
     if (!cube.ok) return cube

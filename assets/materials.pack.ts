@@ -1,8 +1,71 @@
 import { definePack } from '@forgeax/engine/pack/source';
 import { Materials } from '@forgeax/engine/render';
-import type { MaterialAsset } from '@forgeax/engine/types';
+import type { MaterialAsset, MaterialParameter, MaterialRenderState } from '@forgeax/engine/types';
 import { ok } from '@forgeax/engine/types';
-import { PACKAGE_IDS } from './shared/asset-refs.ts';
+import { assetGuid, PACKAGE_IDS } from './shared/asset-refs.ts';
+
+const HORROR_SURFACE_PARAMETERS: readonly MaterialParameter[] = [
+  { name: 'baseColor', type: 'color' },
+  { name: 'metallic', type: 'f32' },
+  { name: 'roughness', type: 'f32' },
+  { name: 'emissive', type: 'color' },
+  { name: 'occlusion', type: 'f32' },
+  { name: 'grimeAmount', type: 'f32' },
+  { name: 'tileScale', type: 'f32' },
+  { name: 'normalStrength', type: 'f32' },
+  { name: 'mappingMode', type: 'f32' },
+  { name: 'damageAmount', type: 'f32' },
+  { name: 'albedoMap', type: 'texture' },
+  { name: 'detailMap', type: 'texture' },
+];
+
+const SURFACE_SAMPLER = assetGuid(PACKAGE_IDS.textures, 'sampler/surface-repeat');
+
+function surfaceTex(key: string) {
+  return {
+    texture: assetGuid(PACKAGE_IDS.textures, key),
+    sampler: SURFACE_SAMPLER,
+  };
+}
+
+function horrorSurface(values: {
+  readonly baseColor: readonly [number, number, number, number];
+  readonly metallic: number;
+  readonly roughness: number;
+  readonly albedoKey: string;
+  readonly detailKey: string;
+  readonly tileScale?: number;
+  readonly normalStrength?: number;
+  readonly mappingMode?: 'world' | 'object';
+  readonly damageAmount?: number;
+  readonly emissive?: readonly [number, number, number, number];
+  readonly occlusion?: number;
+  readonly grimeAmount?: number;
+  readonly renderState?: MaterialRenderState;
+  readonly queue?: number;
+}): MaterialAsset {
+  return Materials.standard({
+    surfaceModule: 'voxel_horror::horror_surface',
+    colorSpace: 'linear',
+    parameters: HORROR_SURFACE_PARAMETERS,
+    values: {
+      baseColor: values.baseColor,
+      metallic: values.metallic,
+      roughness: values.roughness,
+      emissive: values.emissive ?? [0, 0, 0, 1],
+      occlusion: values.occlusion ?? 1,
+      grimeAmount: values.grimeAmount ?? 0.28,
+      tileScale: values.tileScale ?? 0.75,
+      normalStrength: values.normalStrength ?? 1.0,
+      mappingMode: values.mappingMode === 'object' ? 1 : 0,
+      damageAmount: values.damageAmount ?? 0.45,
+      albedoMap: surfaceTex(values.albedoKey),
+      detailMap: surfaceTex(values.detailKey),
+    },
+    ...(values.renderState === undefined ? {} : { renderState: values.renderState }),
+    ...(values.queue === undefined ? {} : { queue: values.queue }),
+  });
+}
 
 function skinned(material: MaterialAsset): MaterialAsset {
   if (material.passes === undefined) return material;
@@ -130,6 +193,166 @@ export default definePack({
           rustBright: [0.95, 0.34, 0.055, 1],
           noiseScale: 1.85,
         },
+      }),
+      // House & graybox semantic surface materials mapped onto crisp 3.125 cm voxel grid tiles.
+      'material/surface-floor': horrorSurface({
+        baseColor: [0.94, 0.90, 0.86, 1],
+        metallic: 0,
+        roughness: 0.84,
+        grimeAmount: 0.28,
+        tileScale: 0.50,
+        normalStrength: 0.72,
+        mappingMode: 'world',
+        damageAmount: 0.42,
+        albedoKey: 'texture/floor-albedo',
+        detailKey: 'texture/floor-detail',
+      }),
+      'material/surface-wall': horrorSurface({
+        baseColor: [0.94, 0.92, 0.88, 1],
+        metallic: 0,
+        roughness: 0.90,
+        grimeAmount: 0.30,
+        tileScale: 0.50,
+        normalStrength: 0.65,
+        mappingMode: 'world',
+        damageAmount: 0.72,
+        albedoKey: 'texture/wall-albedo',
+        detailKey: 'texture/wall-detail',
+      }),
+      'material/surface-ceiling': horrorSurface({
+        baseColor: [0.90, 0.88, 0.84, 1],
+        metallic: 0,
+        roughness: 0.94,
+        grimeAmount: 0.30,
+        tileScale: 0.50,
+        normalStrength: 0.60,
+        mappingMode: 'world',
+        damageAmount: 0.35,
+        albedoKey: 'texture/ceiling-albedo',
+        detailKey: 'texture/ceiling-detail',
+      }),
+      'material/surface-lintel': horrorSurface({
+        baseColor: [0.94, 0.90, 0.86, 1],
+        metallic: 0,
+        roughness: 0.86,
+        grimeAmount: 0.26,
+        tileScale: 0.50,
+        normalStrength: 0.75,
+        mappingMode: 'world',
+        damageAmount: 0.35,
+        albedoKey: 'texture/lintel-albedo',
+        detailKey: 'texture/lintel-detail',
+      }),
+      'material/surface-door': horrorSurface({
+        baseColor: [0.94, 0.90, 0.84, 1],
+        metallic: 0,
+        roughness: 0.82,
+        grimeAmount: 0.24,
+        tileScale: 0.50,
+        normalStrength: 0.72,
+        mappingMode: 'object',
+        damageAmount: 0.36,
+        albedoKey: 'texture/door-albedo',
+        detailKey: 'texture/door-detail',
+      }),
+      'material/surface-trim': horrorSurface({
+        baseColor: [0.92, 0.88, 0.84, 1],
+        metallic: 0,
+        roughness: 0.86,
+        grimeAmount: 0.22,
+        tileScale: 0.50,
+        normalStrength: 0.65,
+        mappingMode: 'object',
+        damageAmount: 0.26,
+        albedoKey: 'texture/trim-albedo',
+        detailKey: 'texture/trim-detail',
+      }),
+      'material/surface-vault': horrorSurface({
+        baseColor: [0.94, 0.90, 0.86, 1],
+        metallic: 0.02,
+        roughness: 0.86,
+        grimeAmount: 0.28,
+        tileScale: 0.50,
+        normalStrength: 0.75,
+        mappingMode: 'world',
+        damageAmount: 0.38,
+        albedoKey: 'texture/vault-albedo',
+        detailKey: 'texture/vault-detail',
+      }),
+      'material/surface-climb': horrorSurface({
+        baseColor: [0.94, 0.94, 0.90, 1],
+        metallic: 0.02,
+        roughness: 0.84,
+        grimeAmount: 0.24,
+        tileScale: 0.50,
+        normalStrength: 0.70,
+        mappingMode: 'object',
+        damageAmount: 0.32,
+        albedoKey: 'texture/climb-albedo',
+        detailKey: 'texture/climb-detail',
+      }),
+      'material/surface-furniture': horrorSurface({
+        baseColor: [0.92, 0.88, 0.84, 1],
+        metallic: 0,
+        roughness: 0.80,
+        grimeAmount: 0.24,
+        tileScale: 0.50,
+        normalStrength: 0.65,
+        mappingMode: 'object',
+        damageAmount: 0.30,
+        albedoKey: 'texture/furniture-albedo',
+        detailKey: 'texture/furniture-detail',
+      }),
+      'material/surface-fixture': horrorSurface({
+        baseColor: [0.92, 0.90, 0.88, 1],
+        metallic: 0.22,
+        roughness: 0.74,
+        grimeAmount: 0.26,
+        tileScale: 0.50,
+        normalStrength: 0.68,
+        mappingMode: 'object',
+        damageAmount: 0.32,
+        albedoKey: 'texture/fixture-albedo',
+        detailKey: 'texture/fixture-detail',
+      }),
+      'material/surface-window': horrorSurface({
+        baseColor: [0.72, 0.82, 0.90, 0.85],
+        metallic: 0.06,
+        roughness: 0.42,
+        emissive: [0.010, 0.018, 0.030, 1],
+        grimeAmount: 0.20,
+        tileScale: 0.50,
+        normalStrength: 0.50,
+        mappingMode: 'object',
+        damageAmount: 0.24,
+        albedoKey: 'texture/window-albedo',
+        detailKey: 'texture/window-detail',
+      }),
+      'material/surface-dark': horrorSurface({
+        baseColor: [0.006, 0.005, 0.005, 1],
+        metallic: 0,
+        roughness: 1,
+        occlusion: 0,
+        grimeAmount: 0,
+        tileScale: 1,
+        normalStrength: 0,
+        mappingMode: 'world',
+        damageAmount: 0,
+        albedoKey: 'texture/trim-albedo',
+        detailKey: 'texture/trim-detail',
+      }),
+      'material/surface-shadow': horrorSurface({
+        baseColor: [0.001, 0.001, 0.001, 1],
+        metallic: 0,
+        roughness: 1,
+        occlusion: 0,
+        grimeAmount: 0,
+        tileScale: 1,
+        normalStrength: 0,
+        mappingMode: 'world',
+        damageAmount: 0,
+        albedoKey: 'texture/trim-albedo',
+        detailKey: 'texture/trim-detail',
       }),
     }),
 });

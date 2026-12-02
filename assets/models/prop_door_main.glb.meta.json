@@ -1,0 +1,218 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "PropDoorMain"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "prop_door_main.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PropDoorMain"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:PropDoorMain": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23685-64c2-7901-aad7-be14f8bb6c6d",
+          "slotName": "DoorOak",
+          "sourceKey": "material:DoorOak"
+        },
+        {
+          "defaultMaterialGuid": "01a23685-64c2-7901-aad7-be15283938b2",
+          "slotName": "DoorTrim",
+          "sourceKey": "material:DoorTrim"
+        },
+        {
+          "defaultMaterialGuid": "01a23685-64c2-7901-aad7-be1665d5e5bd",
+          "slotName": "DoorIron",
+          "sourceKey": "material:DoorIron"
+        },
+        {
+          "defaultMaterialGuid": "01a23685-64c2-7901-aad7-be17377467bf",
+          "slotName": "DoorBrass",
+          "sourceKey": "material:DoorBrass"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a23685-64c1-7b9d-9694-463fcf930fbe",
+      "kind": "mesh",
+      "name": "PropDoorMain",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:PropDoorMain"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be14f8bb6c6d",
+      "kind": "material",
+      "name": "DoorOak",
+      "sourceIndex": 0,
+      "sourceKey": "material:DoorOak"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be15283938b2",
+      "kind": "material",
+      "name": "DoorTrim",
+      "sourceIndex": 1,
+      "sourceKey": "material:DoorTrim"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be1665d5e5bd",
+      "kind": "material",
+      "name": "DoorIron",
+      "sourceIndex": 2,
+      "sourceKey": "material:DoorIron"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be17377467bf",
+      "kind": "material",
+      "name": "DoorBrass",
+      "sourceIndex": 3,
+      "sourceKey": "material:DoorBrass"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be1831093418",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be197c0fd3fa",
+      "kind": "texture",
+      "name": "DoorOak_nrm",
+      "sourceIndex": 0,
+      "sourceKey": "texture:DoorOak_nrm"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be1a83dca724",
+      "kind": "texture",
+      "name": "DoorOak_col",
+      "sourceIndex": 1,
+      "sourceKey": "texture:DoorOak_col"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be1baec76711",
+      "kind": "texture",
+      "name": "DoorOak_rough",
+      "sourceIndex": 2,
+      "sourceKey": "texture:DoorOak_rough"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be1c87a202ab",
+      "kind": "texture",
+      "name": "DoorTrim_nrm",
+      "sourceIndex": 3,
+      "sourceKey": "texture:DoorTrim_nrm"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be1de73f4ee5",
+      "kind": "texture",
+      "name": "DoorTrim_col",
+      "sourceIndex": 4,
+      "sourceKey": "texture:DoorTrim_col"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be1eb2599deb",
+      "kind": "texture",
+      "name": "DoorTrim_rough",
+      "sourceIndex": 5,
+      "sourceKey": "texture:DoorTrim_rough"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be1f7e1d0e8d",
+      "kind": "texture",
+      "name": "DoorIron_nrm",
+      "sourceIndex": 6,
+      "sourceKey": "texture:DoorIron_nrm"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be20939d3527",
+      "kind": "texture",
+      "name": "DoorIron_col",
+      "sourceIndex": 7,
+      "sourceKey": "texture:DoorIron_col"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be2123be062f",
+      "kind": "texture",
+      "name": "DoorIron_rough",
+      "sourceIndex": 8,
+      "sourceKey": "texture:DoorIron_rough"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be225144ab17",
+      "kind": "texture",
+      "name": "DoorBrass_nrm",
+      "sourceIndex": 9,
+      "sourceKey": "texture:DoorBrass_nrm"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be23c74fd6d0",
+      "kind": "texture",
+      "name": "DoorBrass_col",
+      "sourceIndex": 10,
+      "sourceKey": "texture:DoorBrass_col"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be243c3c723b",
+      "kind": "texture",
+      "name": "DoorBrass_rough",
+      "sourceIndex": 11,
+      "sourceKey": "texture:DoorBrass_rough"
+    },
+    {
+      "guid": "01a23685-64c2-7901-aad7-be25026a639e",
+      "kind": "sampler",
+      "sourceIndex": 0,
+      "sourceKey": "sampler"
+    }
+  ]
+}
