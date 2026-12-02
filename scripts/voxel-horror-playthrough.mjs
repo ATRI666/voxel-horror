@@ -22,7 +22,8 @@ export default async function playthrough(play) {
     assert.equal(state.doorOpen, false);
     assert.equal(state.bodyY, 0);
     assert.equal(state.bodyHeightScale, 1);
-    await play.screenshot('spawn');
+    assert.equal(state.bodyClip, 'Idle');
+    await play.screenshot('brother-idle');
     return state;
   });
   await play.step('look-down-at-body', async () => {
@@ -53,8 +54,14 @@ export default async function playthrough(play) {
     await play.keyboard.hold('KeyD', state => state.x > 1.45, options);
     await play.keyboard.hold('KeyW', state => state.z < 1.45, options);
     await play.keyboard.hold(['KeyW', 'Space'], state =>
-      state.traversal?.kind === 'climb' && state.bodyJointAngles.slice(2).every(angle => angle < -1.5), options);
-    await play.screenshot('practice-room-climb');
+      state.bodyClip === 'Climb_Start' && state.bodyClipTime > 0.38, options);
+    const grip = await play.state(read);
+    assert.equal(grip.y, grip.traversal.base);
+    assert.deepEqual(grip.bodyJointRotations[4], grip.bodyJointRotations[6]);
+    assert.deepEqual(grip.bodyJointRotations[5], grip.bodyJointRotations[7]);
+    await play.screenshot('brother-latch-ledge');
+    await play.keyboard.hold('KeyW', state => state.bodyClip === 'Climb_End' && state.y > state.traversal.base + 0.2 && Math.hypot(state.x - state.traversal.gripX, state.z - state.traversal.gripZ) < 0.001, options);
+    await play.screenshot('brother-press-up');
     await play.advance(0.9);
     const top = await play.state(read);
     assert(top.grounded && top.y > 1.1 && !top.doorOpen);
@@ -75,10 +82,13 @@ export default async function playthrough(play) {
     await play.keyboard.hold('Space', (state) => state.y > 0.2, options);
     const air = await play.state(read);
     assert(Math.abs(air.y - air.bodyY) < 1e-5);
-    assert(air.bodyJointAngles[2] < -1);
+    assert.equal(air.bodyClip, 'Jump');
+    assert.notDeepEqual(air.bodyJointRotations, start.bodyJointRotations);
     await play.screenshot('jump');
     await play.keyboard.hold('KeyW', (state) => state.y === 0 && state.cameraBob < -0.015, options);
-    assert.equal((await play.state(read)).verticalSpeed, 0);
+    const land = await play.state(read);
+    assert.equal(land.verticalSpeed, 0);
+    assert.equal(land.bodyClip, 'Land');
     await play.screenshot('brother-land');
     await reloadGame();
   });
@@ -95,15 +105,15 @@ export default async function playthrough(play) {
     assert(Math.abs((await play.state(read)).yaw) < 0.01);
   });
   await play.step('walk-and-sprint', async () => {
-    await play.keyboard.hold('KeyW', 350);
+    await play.keyboard.hold('KeyW', state => state.bodyClip === 'Walk' && state.bodyClipTime > 0.3, options);
     const walked = await play.state(read);
     assert(walked.z < start.z - 0.2);
-    assert(walked.bodyJointAngles.some(angle => Math.abs(angle) > 0.04));
+    assert.notDeepEqual(walked.bodyJointRotations.slice(8), start.bodyJointRotations.slice(8));
     await play.screenshot('walk');
-    await play.keyboard.hold(['KeyW', 'ShiftLeft'], 350);
+    await play.keyboard.hold(['KeyW', 'ShiftLeft'], state => state.bodyClip === 'Run' && state.bodyClipTime > 0.3, options);
     const ran = await play.state(read);
     assert(walked.z - ran.z > (start.z - walked.z) * 1.2);
-    assert(ran.bodyJointAngles.slice(2).some(angle => angle < -0.35));
+    assert.notDeepEqual(ran.bodyJointRotations, walked.bodyJointRotations);
     await play.screenshot('sprint');
   });
   await play.step('walking-and-running-jump', async () => {
@@ -112,10 +122,35 @@ export default async function playthrough(play) {
     assert.equal((await play.state(read)).airSpeedZ, -4.5);
     await play.screenshot('walking-jump');
     await reloadGame();
-    await play.keyboard.hold(['KeyW', 'ShiftLeft', 'Space'], (state) => state.y > 0.2, options);
-    assert.equal((await play.state(read)).airSpeedZ, -6.5);
-    await play.screenshot('running-jump');
+    await play.page.keyboard.down('KeyW');
+    await play.page.keyboard.down('ShiftLeft');
+    try {
+      await play.waitFor(state => state.bodyClip === 'Run', options);
+      await play.keyboard.press('Space');
+      await play.waitFor(state => state.bodyClip === 'Jump' && state.y > 0.2, options);
+      const jumped = await play.state(read);
+      assert.equal(jumped.airSpeedZ, -6.5);
+      assert.equal(jumped.traversal, null);
+      await play.screenshot('running-jump');
+    } finally {
+      await play.page.keyboard.up('ShiftLeft');
+      await play.page.keyboard.up('KeyW');
+    }
     await reloadGame();
+  });
+  await play.step('crouch-walk-animates-both-legs', async () => {
+    await reloadGame();
+    await play.keyboard.hold(['KeyW', 'ControlLeft'], state =>
+      state.bodyClip === 'Crouch_Walk' && state.bodyClipTime > 0.1, options);
+    const early = await play.state(read);
+    await play.keyboard.hold(['KeyW', 'ControlLeft'], state =>
+      state.bodyClip === 'Crouch_Walk' && state.bodyClipTime > 0.28, options);
+    const stride = await play.state(read);
+    assert(stride.z < early.z && stride.crouchProgress === 1);
+    assert.notDeepEqual(stride.bodyJointRotations.slice(8, 10), early.bodyJointRotations.slice(8, 10));
+    assert.notDeepEqual(stride.bodyJointRotations.slice(10, 12), early.bodyJointRotations.slice(10, 12));
+    assert(stride.bodyPos[2] - stride.cameraPos[2] > 0.24);
+    await play.screenshot('brother-crouch-walk');
   });
   await play.step('stand-blocked-by-low-ceiling', async () => {
     await play.keyboard.hold('KeyW', (state) => state.z < -6.6, options);
@@ -125,13 +160,14 @@ export default async function playthrough(play) {
   });
   await play.step('crouch-with-clearance', async () => {
     await play.keyboard.hold(['KeyW', 'ControlLeft'], (state) =>
-      state.crouchProgress > 0 && state.crouchProgress < 1, options);
-    await play.screenshot('crouch-transition');
+      state.bodyClip === 'Crouch' && state.crouchProgress > 0.3 && state.crouchProgress < 1, options);
+    await play.screenshot('brother-crouch');
     await play.keyboard.hold(['KeyW', 'ControlLeft'], (state) => state.z < -8.1, options);
     const low = await play.state(read);
     assert(low.height < start.height - 0.5);
-    assert(low.bodyHeightScale < 0.65 && low.bodyJointAngles[3] < -1);
-    await play.screenshot('low-passage');
+    assert.equal(low.bodyClip, 'Pipe_Crawl_Loop');
+    assert.notDeepEqual(low.bodyJointRotations, start.bodyJointRotations);
+    await play.screenshot('brother-pipe-crawl');
     await play.keyboard.hold('KeyW', (state) =>
       state.z < -9 && state.crouchProgress === 1, options);
     await play.keyboard.hold('KeyW', (state) =>
@@ -155,7 +191,7 @@ export default async function playthrough(play) {
     await play.keyboard.hold('KeyA', state => state.x < -1.45, options);
     await play.keyboard.hold('KeyW', state => state.z < -13.78, options);
     await play.keyboard.hold(['KeyW', 'Space'], state =>
-      state.traversal?.kind === 'vault' && state.bodyJointAngles[2] < -1.5, options);
+      state.bodyClip === 'Vault_Low' && state.bodyClipTime > 0.25, options);
     await play.screenshot('brother-vault');
     await play.advance(0.7);
     const vault = await play.state(read);
@@ -175,7 +211,7 @@ export default async function playthrough(play) {
     await play.keyboard.hold('KeyD', state => state.x > 1.45, options);
     await play.keyboard.hold('KeyW', state => state.z < -13.5, options);
     await play.keyboard.hold(['KeyW', 'Space'], state =>
-      state.traversal?.kind === 'climb' && state.bodyJointAngles.slice(2).every(angle => angle < -1.5), options);
+      state.bodyClip === 'Climb_End' && state.y > state.traversal.base + 0.25, options);
     await play.screenshot('brother-climb');
     await play.advance(0.9);
     const climb = await play.state(read);
@@ -185,6 +221,7 @@ export default async function playthrough(play) {
   await reloadGame();
   const reset = await play.state(read);
   assert.equal(reset.doorOpen, false);
+  assert.equal(reset.bodyClip, 'Idle');
   assert(Math.abs(reset.z - start.z) < 0.01);
   await play.screenshot('reload');
   return { enteredExitRoom: true, reloadReset: true };

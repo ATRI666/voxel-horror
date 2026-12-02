@@ -4,6 +4,13 @@ export const houseChannel = 'voxel-horror/house'
 export const lowerFloor = -3.16
 const ceiling = 2.98
 const wall = 0.16
+const upperHallNorth = 9
+const upperHallSouth = upperHallNorth + wall + (10.8 - upperHallNorth - wall) * 1.5
+const upperHallCenter = (upperHallNorth + upperHallSouth) / 2
+const studyWest = 3.5
+const studyNorth = 2.75
+const originalStudyArea = (8 - studyWest - wall) * (upperHallNorth - 5 - wall)
+const studyEast = studyWest + wall + originalStudyArea * 2.5 / (upperHallNorth - studyNorth - wall)
 const exitCorridorStart = 8
 const exitCorridorEnd = 16
 const exitCenterZ = 9.35
@@ -11,7 +18,7 @@ const exitHallWidth = 2.55
 const exitDoorWidth = 1.1
 
 export const houseEntrance = { id: 'house-link-door', center: [-1.65, 1.08, 3.5], size: [1.28, 2.16, wall], surface: 'door' } as const satisfies Block
-export const sisterDoor = { id: 'house-2f-sister-door', center: [1.99, 1.08, 9], size: [0.98, 2.16, wall], surface: 'door' } as const satisfies Block
+export const sisterDoor = { id: 'house-2f-sister-door', center: [1.99, 1.08, upperHallNorth], size: [0.98, 2.16, wall], surface: 'door' } as const satisfies Block
 export const frontDoor = { id: 'house-1f-front-door', center: [exitCorridorEnd, lowerFloor + 1.08, exitCenterZ], size: [wall, 2.16, exitDoorWidth], surface: 'door' } as const satisfies Block
 
 export const stairs = { left: 5.5, right: 8, opening: 10.8, slopeStart: 11.12, end: 15.6, landingEnd: 16, steps: 14 }
@@ -74,7 +81,7 @@ floor('house-2f-deck', [-4, stairs.left], 0, [5, 17])
 floor('house-2f-east-deck', [stairs.left, 8], 0, [5, stairs.opening])
 floor('house-2f-stair-back-deck', [stairs.left, 8], 0, [stairs.end, 17])
 floor('house-2f-ceiling', [-4, 8], 3.16, [5, 17])
-partition('house-2f-wall-north', 'z', 5, [-4, 8], 0, [[-2.3, -1]])
+partition('house-2f-wall-north', 'z', 5, [-4, studyWest], 0, [[-2.3, -1]])
 partition('house-2f-wall-south', 'z', 17, [-4, 8], 0)
 partition('house-2f-wall-west', 'x', -4, [9, 17], 0)
 floor('house-2f-bedroom-extension', [-14.2, -4], 0, [5, 14.1])
@@ -84,20 +91,27 @@ partition('house-2f-bedroom-south-extension', 'z', 14.1, [-14.2, -4], 0)
 partition('house-2f-bedroom-west-extension', 'x', -14.2, [5, 14.1], 0)
 partition('house-2f-bedroom-ensuite-north', 'z', 10.1, [-14.2, -9.8], 0)
 partition('house-2f-bedroom-ensuite-divider', 'x', -9.8, [10.1, 14.1], 0, [[11.0, 12.4]])
-partition('house-2f-wall-east', 'x', 8, [5, 17], 0)
-partition('house-2f-bedroom-divider', 'x', 0, [5, 9], 0)
-partition('house-2f-study-divider', 'x', 3.5, [5, 9], 0)
-partition('house-2f-hall-north', 'z', 9, [-4, 8], 0, [[-2.25, -1.05], [1.5, 2.48], [5.75, 6.95]])
-partition('house-2f-hall-south', 'z', 10.8, [-4, stairs.left], 0, [[-2.55, -1.45]])
-partition('house-2f-bathroom-east', 'x', 0, [10.8, 17], 0)
-partition('house-2f-stair-guard', 'x', stairs.left, [10.8, 17], 0)
+partition('house-2f-wall-east', 'x', stairs.right, [upperHallNorth, 17], 0)
+partition('house-2f-bedroom-divider', 'x', 0, [5, upperHallNorth], 0)
+floor('house-2f-study-north-deck', [studyWest, stairs.right], 0, [studyNorth, 5])
+// The exit corridor already provides the ceiling below part of the extension.
+volume('house-2f-study-east-deck', [stairs.right, studyEast], [-0.14, 0], [studyNorth, upperHallNorth], 'floor')
+floor('house-2f-study-north-ceiling', [studyWest, stairs.right], 3.16, [studyNorth, 5])
+floor('house-2f-study-east-ceiling', [stairs.right, studyEast], 3.16, [studyNorth, upperHallNorth])
+partition('house-2f-study-divider', 'x', studyWest, [studyNorth, upperHallNorth], 0)
+partition('house-2f-study-north', 'z', studyNorth, [studyWest, studyEast], 0)
+partition('house-2f-study-east', 'x', studyEast, [studyNorth, upperHallNorth], 0)
+partition('house-2f-hall-north', 'z', upperHallNorth, [-4, studyEast], 0, [[-2.25, -1.05], [1.5, 2.48], [5.75, 6.95]])
+partition('house-2f-hall-south', 'z', upperHallSouth, [-4, stairs.left], 0, [[-2.55, -1.45]])
+partition('house-2f-bathroom-east', 'x', 0, [upperHallSouth, 17], 0)
+partition('house-2f-stair-guard', 'x', stairs.left, [stairs.opening, 17], 0)
 partition('house-2f-stair-end', 'z', stairs.end, [stairs.left, 8], 0)
-volume('house-2f-bathroom-board', [-2.55, -1.45], [0, 2.16], [10.73, 10.87], 'trim')
-volume('house-2f-crouch-passage', [0.48, 1.36], [1.17, ceiling], [9.03, 10.76], 'lintel')
-volume('house-2f-sister-lock', [2.28, 2.43], [1.02, 1.2], [9.082, 9.125], 'trim', houseDecor)
+volume('house-2f-bathroom-board', [-2.55, -1.45], [0, 2.16], [upperHallSouth - 0.07, upperHallSouth + 0.07], 'trim')
+volume('house-2f-crouch-passage', [0.48, 1.36], [1.17, ceiling], [upperHallNorth + wall / 2, upperHallSouth - wall / 2], 'lintel')
+volume('house-2f-sister-lock', [2.28, 2.43], [1.02, 1.2], [upperHallNorth + 0.082, upperHallNorth + 0.125], 'trim', houseDecor)
 window('house-2f-bedroom-window', [-3.5, -2.5], 5, 0)
 window('house-2f-sister-window', [1.1, 2.4], 5, 0)
-window('house-2f-study-window', [4.5, 5.7], 5, 0)
+window('house-2f-study-window', [4.93, 6.13], studyNorth, 0)
 furniture('house-2f-bedroom-bed-base', [-8.9, -7.35], 0, 0.35, [5.52, 7.63])
 furniture('house-2f-bedroom-mattress', [-8.86, -7.39], 0.35, 0.18, [5.56, 7.59], 'fixture')
 furniture('house-2f-bedroom-headboard', [-8.9, -7.35], 0.35, 0.55, [5.38, 5.52])
@@ -111,10 +125,10 @@ furniture('house-2f-bedroom-ensuite-basin', [-11.5, -10.7], 0.82, 0.10, [10.34, 
 furniture('house-2f-bedroom-ensuite-toilet', [-13.95, -13.17], 0, 0.43, [11.04, 11.55], 'fixture')
 furniture('house-2f-bedroom-ensuite-cistern', [-13.95, -13.73], 0.43, 0.33, [11.04, 11.55], 'fixture')
 volume('house-2f-bedroom-ensuite-shower-tray', [-13.99, -12.54], [0, 0.025], [12.54, 13.96], 'fixture', houseDecor)
-furniture('house-2f-study-desk', [3.68, 5.35], 0, 0.76, [5.27, 5.96], 'fixture')
-furniture('house-2f-study-bookshelf', [7.39, 7.91], 0, 1.87, [5.42, 7.5])
-furniture('house-2f-study-cabinet', [3.61, 4.34], 0, 1.12, [7.02, 8.17])
-furniture('house-2f-study-crate', [4.51, 5.04], 0, 0.42, [7.58, 8.18], 'fixture')
+furniture('house-2f-study-desk', [4.7, 6.37], 0, 0.76, [studyNorth + 0.27, studyNorth + 0.96], 'fixture')
+furniture('house-2f-study-bookshelf', [studyEast - 0.61, studyEast - 0.09], 0, 1.87, [4.55, 6.63])
+furniture('house-2f-study-cabinet', [3.61, 4.34], 0, 1.12, [5.1, 6.25])
+furniture('house-2f-study-crate', [4.51, 5.04], 0, 0.42, [5.66, 6.26], 'fixture')
 
 floor('house-1f-deck', [-4, exitCorridorStart], lowerFloor, [5, 17])
 partition('house-1f-wall-north', 'z', 5, [-4, 8], lowerFloor)
@@ -176,9 +190,9 @@ export const houseLights = [
   ['house-2f-bedroom-wardrobe-light', [-12.0, 2.62, 7.2], [0.98, 0.92, 0.81], 14],
   ['house-2f-bedroom-passage-light', [-7.8, 2.62, 11.5], [0.93, 0.93, 0.9], 14],
   ['house-2f-bedroom-ensuite-light', [-12, 2.62, 12.2], [0.93, 0.96, 1], 14],
-  ['house-2f-hall-west-light', [-0.8, 2.62, 9.9], [0.92, 0.93, 1], 14],
-  ['house-2f-hall-east-light', [3.2, 2.62, 9.95], [0.87, 0.91, 1], 14],
-  ['house-2f-study-light', [5.8, 2.62, 6.75], [1, 0.93, 0.8], 16],
+  ['house-2f-hall-west-light', [-0.8, 2.62, upperHallCenter], [0.92, 0.93, 1], 14],
+  ['house-2f-hall-east-light', [3.2, 2.62, upperHallCenter], [0.87, 0.91, 1], 14],
+  ['house-2f-study-light', [(studyWest + studyEast) / 2, 2.62, (studyNorth + upperHallNorth) / 2], [1, 0.93, 0.8], 16],
   ['house-stair-light', [6.7, 1.5, 13.4], [0.82, 0.88, 1], 13],
   ['house-1f-living-light', [0.9, -0.55, 14.4], [1, 0.91, 0.79], 19],
   ['house-1f-dining-light', [0.1, -0.55, 8.4], [0.95, 0.94, 0.9], 19],

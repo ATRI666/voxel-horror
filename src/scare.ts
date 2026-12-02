@@ -22,9 +22,11 @@ export const scareTimeline = {
   /** Dead silence once the door stands open. */
   dead: 0.12,
   /** She takes half a step out of the black and fades in. */
-  emerge: 0.34,
+  emerge: 0.55,
+  /** A few frames with her full outline clear before she rushes. */
+  reveal: 0.08,
   /** Accelerating rush that closes the gap. */
-  rush: 0.11,
+  rush: 0.14,
   /** Hard shake; the frame keeps blackening through it. */
   impact: 0.22,
   /** Black finishes filling the frame. */
@@ -37,9 +39,9 @@ export const scareShape = {
   /** Opening angle of the left leaf, in radians. */
   doorAngle: (106 * Math.PI) / 180,
   /** How far she steps out of the doorway while fading in, in metres. */
-  emergeStep: 0.12,
-  /** The scream's attack lands this long before the frame slams black. */
-  screamLead: 0.06,
+  emergeStep: 0.78,
+  /** Skip the quiet opening of the WAV to hit its attack on the cue. */
+  screamAttackOffset: 0.056,
   /** Length of the scream asset. */
   screamSeconds: 3.02,
   /** Silhouette height in metres: exactly the player's standing height. */
@@ -95,7 +97,8 @@ const doorStart = turnStart + t.turn
 const doorEnd = doorStart + t.door
 const deadEnd = doorEnd + t.dead
 const emergeEnd = deadEnd + t.emerge
-const rushEnd = emergeEnd + t.rush
+const rushStart = emergeEnd + t.reveal
+const rushEnd = rushStart + t.rush
 const impactEnd = rushEnd + t.impact
 const fadeEnd = impactEnd + t.fade
 const holdEnd = fadeEnd + t.hold
@@ -106,7 +109,7 @@ const holdEnd = fadeEnd + t.hold
  */
 const sealEnd = rushEnd
 /** Where in the rush the clear picture gives way to the black. */
-const sealStart = emergeEnd + t.rush * scareShape.settlePoint
+const sealStart = rushStart + t.rush * scareShape.settlePoint
 
 /** Absolute seconds into the take for each beat. */
 export const scareCue = {
@@ -115,6 +118,7 @@ export const scareCue = {
   doorEnd,
   deadEnd,
   emergeEnd,
+  rushStart,
   rushEnd,
   impactEnd,
   fadeEnd,
@@ -122,8 +126,7 @@ export const scareCue = {
   /** The frame starts going here, and is fully black at `sealEnd`. */
   sealStart,
   sealEnd,
-  /** The scream's attack lands just before the frame seals, on the lunge. */
-  screamStart: sealEnd - scareShape.screamLead,
+  screamStart: rushStart,
   /** Total length of the take. */
   total: holdEnd,
 } as const
@@ -210,26 +213,25 @@ export type Silhouette = {
 export function silhouetteAt(time: number, doorDistance: number): Silhouette {
   const landed = Math.max(scareShape.minimumStandoff, coverageDistance())
   const standoff = Math.max(landed + 1e-6, doorDistance)
-  const start = standoff - scareShape.emergeStep
+  const start = Math.max(landed, standoff - scareShape.emergeStep)
   const reach = Math.max(0, start - landed)
   if (time < deadEnd) return { visible: false, distance: standoff, opacity: 0, roll: 0 }
   if (time < emergeEnd) {
     const progress = clamp01((time - deadEnd) / t.emerge)
     return {
       visible: true,
-      distance: standoff - scareShape.emergeStep * progress,
-      opacity: progress,
+      distance: standoff - (standoff - start) * easeInOut(progress),
+      opacity: easeInOut(progress),
       roll: 0,
     }
   }
   if (time < rushEnd) {
-    const progress = clamp01((time - emergeEnd) / t.rush)
-    const from = standoff - scareShape.emergeStep
-    // Accelerating: nearly the whole gap disappears in the final frames.
-    const closing = progress * progress * progress
+    const progress = clamp01((time - rushStart) / t.rush)
+    // A visible first move followed by a fast acceleration into the lens.
+    const closing = progress * (0.26 + 0.74 * progress)
     return {
       visible: true,
-      distance: from - reach * closing,
+      distance: start - reach * closing,
       opacity: 1,
       roll: scareShape.rushRoll * progress,
     }

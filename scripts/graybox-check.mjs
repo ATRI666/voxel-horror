@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { canOpenDoor, crouchingHeight, maxLookDown, standingHeight, startPlayer, updatePlayer } from '../src/graybox.ts'
-import { stairs, stairHeight } from '../src/house-blockout.ts'
+import { houseBlocks, lowerFloor, stairs, stairHeight } from '../src/house-blockout.ts'
 
 const neutral = { side: 0, forward: 0, lookX: 0, lookY: 0, sprint: false, crouch: false, interact: false, jump: false }
 function step(player, values, count = 1, elapsed = 1 / 60) {
@@ -79,6 +79,18 @@ assert(vaultEnd.grounded && vaultEnd.y === 0 && vaultEnd.z < -15)
 const climbStart = { ...open, x: 1.52, z: -13.42 }
 const climb = step(climbStart, { forward: 1, jump: true })
 assert.equal(climb.traversal.kind, 'climb')
+for (const obstacle of [climbStart, vaultStart]) {
+  const sprintJump = step(obstacle, { forward: 1, sprint: true, jump: true })
+  assert.equal(sprintJump.traversal, null)
+  assert(sprintJump.y > obstacle.y && !sprintJump.grounded)
+  assert.equal(sprintJump.airSpeedZ, -6.5)
+}
+const reaching = step(climb, {}, 10)
+assert.equal(reaching.y, reaching.traversal.base)
+assert(reaching.z < climb.z && reaching.z > reaching.traversal.gripZ)
+const pressing = step(climb, {}, 24)
+assert(pressing.y > pressing.traversal.base && pressing.y < pressing.traversal.top)
+assert(Math.abs(pressing.z - pressing.traversal.gripZ) < 1e-9)
 const climbEnd = step(climb, {}, 60)
 assert.equal(climbEnd.traversal, null)
 assert(climbEnd.grounded && climbEnd.y === 1.34)
@@ -114,6 +126,29 @@ for (const elapsed of [1 / 30, 1 / 60, 1 / 120]) {
 const runningDrop = step(practiceTop, { side: -1, sprint: true }, 18)
 assert(runningDrop.steppedOff && Math.abs(runningDrop.airSpeedX + 3.6) < 1e-9)
 
+function innerWallFace(id, axis, sign) {
+  const block = houseBlocks.find(block => block.id === id)
+  assert(block, `Missing wall ${id}`)
+  return block.center[axis] + sign * block.size[axis] / 2
+}
+const hallWidth = innerWallFace('house-2f-hall-south-end', 2, -1) - innerWallFace('house-2f-hall-north-end', 2, 1)
+assert(Math.abs(hallWidth - 1.64 * 1.5) < 1e-9)
+const studyWidth = innerWallFace('house-2f-study-east-end', 0, -1) - innerWallFace('house-2f-study-divider-end', 0, 1)
+const studyDepth = innerWallFace('house-2f-hall-north-end', 2, -1) - innerWallFace('house-2f-study-north-end', 2, 1)
+assert(Math.abs(studyWidth * studyDepth - 4.34 * 3.84 * 2.5) < 1e-9)
+const hall = step({ ...start, x: 3.4, z: 9.85, yaw: Math.PI }, { forward: 1 }, 30)
+assert(hall.z > 10.65 && hall.grounded && hall.y === 0)
+const stairApproach = step(step({ ...hall, yaw: 0 }, { forward: 1 }, 19), { side: 1 }, 110)
+assert(stairApproach.x > 6.3 && stairApproach.grounded && stairApproach.y === 0)
+const studyEntry = step(stairApproach, { forward: 1 }, 89)
+const studyEast = step(studyEntry, { side: 1 }, 90)
+const studyNorth = step(studyEast, { forward: 1 }, 93)
+assert(studyNorth.x > 8.65 && studyNorth.z < 4.65 && studyNorth.grounded && studyNorth.y === 0)
+const stairBottom = step({ ...stairApproach, yaw: Math.PI }, { forward: 1 }, 182)
+assert(stairBottom.z > stairs.landingEnd && stairBottom.grounded && stairBottom.y === lowerFloor)
+const stairTop = step({ ...stairBottom, yaw: 0 }, { forward: 1 }, 182)
+assert(stairTop.z < stairs.opening && stairTop.grounded && stairTop.y === 0)
+
 for (const elapsed of [1 / 120, 1 / 60, 1 / 30, 0.05]) {
   for (const [z, yaw] of [[12.8, Math.PI], [14.8, 0], [12.15, 0]]) {
     const x = (stairs.left + stairs.right) / 2
@@ -146,6 +181,6 @@ for (const [x, z, yaw, endX, endZ] of [
   assert(landed.grounded && landed.y === 0)
   assert(Math.abs(landed.x - endX) < 1e-9 && Math.abs(landed.z - endZ) < 1e-9)
 }
-console.log('PASS: movement, running jumps, stair landing, crouch clearance, door, vault, climb, and platform drop')
+console.log('PASS: movement, running jumps, stair landing, crouch clearance, door, vault, climb, platform drop, and house dimensions')
 
 

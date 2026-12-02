@@ -7,7 +7,7 @@ import { defaultLookSensitivity, lookSettingsChannel, maxLookSensitivity, minLoo
 import { actions, actionNames, canBindKey, defaultKeyBindings, keyBindingsChannel, keyBindingsStorage, keyLabel, readKeyBindings, type Action } from '../src/key-bindings.ts'
 import { bindBrowserGameInput } from './browser-game-input.ts'
 import { houseChannel } from '../src/house-blockout.ts'
-import { scareChannel, type ScareOverlay } from '../src/scare.ts'
+import { scareChannel, scareShape, type ScareOverlay } from '../src/scare.ts'
 import { rushScareAudioBase64 } from './scare/rush-scare.wav.base64.ts'
 import { silhouetteMarkup } from './scare/silhouette.ts'
 
@@ -229,46 +229,41 @@ export const guide: Plugin = {
         housePhase = data.phase
         renderHouse()
       }
-      // The scream is played through a plain element so it never depends on the
-      // engine's audio host being up, and so its exact start frame is ours.
-      // It is built and buffered at mount: decoding 350 kB of base64 takes long
-      // enough on the first play() that the attack used to land after the hit.
-      const scream = new Audio(`data:audio/wav;base64,${rushScareAudioBase64}`)
-      scream.preload = 'auto'
-      scream.volume = 1
-      // Browsers only allow playback after a gesture, so unlock it on the first
-      // one: a silent run costs nothing and leaves the element able to start on
-      // the cue frame itself.
+      // Decode during the first input gesture so the rush never waits on media playback.
+      let audio: AudioContext | undefined
+      let scream: AudioBuffer | undefined
+      let activeScream: AudioBufferSourceNode | undefined
       const unlockScream = () => {
-        scream.muted = true
-        void scream
-          .play()
-          .then(() => {
-            scream.pause()
-            scream.currentTime = 0
-            scream.muted = false
-          })
-          .catch(() => {
-            scream.muted = false
-          })
-        window.removeEventListener('pointerdown', unlockScream)
-        window.removeEventListener('keydown', unlockScream)
+        if (!audio) {
+          audio = new AudioContext()
+          const bytes = Uint8Array.from(atob(rushScareAudioBase64), char => char.charCodeAt(0))
+          void audio.decodeAudioData(bytes.buffer).then(buffer => { scream = buffer }).catch(() => {})
+        }
+        if (audio.state !== 'running') void audio.resume().catch(() => {})
       }
-      window.addEventListener('pointerdown', unlockScream, { once: true })
-      window.addEventListener('keydown', unlockScream, { once: true })
+      window.addEventListener('pointerdown', unlockScream)
+      window.addEventListener('keydown', unlockScream)
+      const stopScream = () => {
+        activeScream?.stop()
+        activeScream = undefined
+      }
       yield () => {
         window.removeEventListener('pointerdown', unlockScream)
         window.removeEventListener('keydown', unlockScream)
-        scream.pause()
+        stopScream()
+        if (audio) void audio.close().catch(() => {})
       }
       const playScream = () => {
-        try {
-          scream.currentTime = 0
-          scream.muted = false
-          void scream.play()
-        } catch {
-          // Autoplay refusal is not worth breaking the take over.
+        if (!audio || audio.state !== 'running' || !scream) return
+        const source = audio.createBufferSource()
+        source.buffer = scream
+        source.connect(audio.destination)
+        source.onended = () => {
+          source.disconnect()
+          if (activeScream === source) activeScream = undefined
         }
+        activeScream = source
+        source.start(0, scareShape.screamAttackOffset)
       }
       const renderScare = (overlay: ScareOverlay | null) => {
         scareLayer.hidden = !overlay
@@ -287,13 +282,18 @@ export const guide: Plugin = {
           figure.style.width = `${box.width.toFixed(3)}%`
           figure.style.height = `${box.height.toFixed(3)}%`
           figure.style.opacity = box.opacity.toFixed(3)
+          figure.style.filter = overlay.scream ? 'none' : 'drop-shadow(0 0 1.3px #555151)'
           figure.style.transform = `rotate(${box.roll.toFixed(3)}deg)`
         }
       }
+      let screamTriggered = false
       const receiveScare = ({ data }: MessageEvent) => {
-        if (data?.channel !== scareChannel) return
-        if ('overlay' in data) renderScare((data.overlay ?? null) as ScareOverlay | null)
-        if (data.scream === true && data.overlay === undefined) playScream()
+        if (data?.channel !== scareChannel || !('overlay' in data)) return
+        const overlay = (data.overlay ?? null) as ScareOverlay | null
+        renderScare(overlay)
+        if (overlay?.scream && !screamTriggered) playScream()
+        if (!overlay) stopScream()
+        screamTriggered = overlay?.scream ?? false
       }
       port?.addEventListener('message', receiveScare)
       yield () => port?.removeEventListener('message', receiveScare)

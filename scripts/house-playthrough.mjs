@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { scareCue } from '../src/scare.ts'
 
 /** @param {import('@forgeax/engine/devkit').PlayContext} play */
 export default async function housePlaythrough(play) {
@@ -136,13 +137,17 @@ export default async function housePlaythrough(play) {
     await hold('KeyW', s => s.z > 9.8)
     await face(south)
     await play.screenshot('house-2f-bathroom')
+    await hold('KeyW', s => s.z > 10.65 && s.grounded && s.y === 0)
+    await face(east)
+    await play.screenshot('house-2f-widened-hall')
+    await hold('KeyA', s => s.z < 9.95)
     await face(east)
     await hold('KeyW', s => s.x > 0.12)
     await play.keyboard.hold('KeyW', 350)
     const edge = await state()
     assert(edge.x < 0.22 && edge.height > 1.7)
     await play.screenshot('house-2f-crawl-standing-blocked')
-    await hold(['KeyW', 'ControlLeft'], s => s.x > 0.82 && s.height < 1.1)
+    await hold(['KeyW', 'ControlLeft'], s => s.x > 0.82 && s.height < 1.1 && s.bodyClip === 'Crawl_Loop')
     await play.screenshot('house-2f-crouch-passage')
     await hold('KeyW', s => s.x > 1.94 && s.height > 1.7)
   })
@@ -159,8 +164,14 @@ export default async function housePlaythrough(play) {
     await hold('KeyW', s => s.x > 6.32)
     await face(north)
     await hold('KeyW', s => s.z < 7.65)
-    await play.screenshot('house-2f-study-storage')
-    await hold('KeyS', s => s.z > 9.81)
+    await hold('KeyD', s => s.x > 8.65 && s.grounded && s.y === 0)
+    await hold('KeyW', s => s.z < 4.65 && s.grounded && s.y === 0)
+    await face(west)
+    await play.screenshot('house-2f-expanded-study')
+    await hold('KeyA', s => s.z > 7.55)
+    await hold('KeyW', s => s.x < 6.42)
+    await face(north)
+    await hold('KeyS', s => s.z > 10.3)
   })
 
   await play.step('楼梯下楼和上楼', async () => {
@@ -247,9 +258,17 @@ export default async function housePlaythrough(play) {
     await play.screenshot('house-front-door-open')
     assert(doorway.voidClip?.startsWith('polygon('), 'the doorway should be cut open by now')
     assert.equal(doorway.swallowOpacity, '0', 'nothing is blacked out before she rushes')
-    // She steps out of it, still a black cut-out, then lunges: the frame is gone
-    // the instant after the lunge starts, and it is she who fills it.
-    await play.waitFor(s => s.scareTime > 2.27, options)
+    await play.advance(Math.max(0, scareCue.emergeEnd + 0.02 - (await state()).scareTime))
+    const reveal = await play.page.evaluate(() => {
+      const figure = document.querySelector('[data-scare-figure]')
+      const swallow = document.querySelector('[data-scare-swallow]')
+      return figure && !figure.hidden && Number(figure.style.opacity) > 0.95 &&
+        parseFloat(figure.style.top) > 0 && parseFloat(figure.style.top) + parseFloat(figure.style.height) < 100 &&
+        swallow?.style.opacity === '0'
+    })
+    assert(reveal, 'the full figure should be visible before the rush')
+    await play.screenshot('house-front-door-full-silhouette')
+    await play.advance(Math.max(0, scareCue.rushEnd + 0.02 - (await state()).scareTime))
     const landed = await play.page.evaluate(() => {
       const figure = document.querySelector('[data-scare-figure]')
       const swallow = document.querySelector('[data-scare-swallow]')
@@ -284,5 +303,5 @@ export default async function housePlaythrough(play) {
     await enterHouse()
     await play.screenshot('house-reload-and-reenter')
   })
-  return { bedroomToFrontDoor: true, exitCorridor: true, stairsBothWays: true, scareOnce: true, reloadAndReenter: true }
+  return { bedroomToFrontDoor: true, widenedHall: true, expandedStudy: true, exitCorridor: true, stairsBothWays: true, scareOnce: true, reloadAndReenter: true }
 }
