@@ -11,6 +11,7 @@ export const defaultKeyBindings = {
   jump: ['Space', 'KeyJ'],
   interact: ['KeyE'],
   restart: ['KeyR'],
+  skip: ['Enter'],
 } as const
 
 export type Action = keyof typeof defaultKeyBindings
@@ -20,10 +21,11 @@ export const actions = Object.keys(defaultKeyBindings) as Action[]
 export const actionNames: Record<Action, string> = {
   forward: '前进', backward: '后退', left: '向左', right: '向右',
   sprint: '疾跑', crouch: '蹲伏', jump: '跳跃／翻越／攀爬', interact: '开门', restart: '返回测试房间',
+  skip: '跳过剧情',
 }
 
 export function canBindKey(code: string) {
-  return /^(?:Key[A-Z]|Digit[0-9]|Numpad[0-9]|Arrow(?:Up|Down|Left|Right)|Space|(?:Shift|Control)(?:Left|Right)|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash)$/.test(code)
+  return /^(?:Key[A-Z]|Digit[0-9]|Numpad[0-9]|Arrow(?:Up|Down|Left|Right)|Space|(?:Shift|Control)(?:Left|Right)|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Enter)$/.test(code)
 }
 
 export function readKeyBindings(value: unknown): KeyBindings {
@@ -44,6 +46,7 @@ export function readKeyBindings(value: unknown): KeyBindings {
 export function keyLabel(code: string): string {
   const labels: Record<string, string> = {
     Space: '空格', ShiftLeft: '左 Shift', ShiftRight: '右 Shift', ControlLeft: '左 Ctrl', ControlRight: '右 Ctrl',
+    Enter: '回车',
     ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
     Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\',
     Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/',

@@ -1,4 +1,4 @@
-import { frontDoor, houseBlocks, houseEntrance, lowerFloor, openingObstacles, sisterDoor, stairHeight } from './house-blockout.ts'
+import { bedroomCollisionBlocks, frontDoor, houseBlocks, houseEntrance, lowerFloor, openingObstacles, sisterDoor, stairHeight } from './house-blockout.ts'
 import { advanceOpening, advanceTutorial, bedroomDoor, cutsPlayerControl, doorReleased, openingPlayerReady, openingSpawn, reminderLookTarget, startOpening, tutorialMantle, type Opening } from './opening.ts'
 import { scarePhaseAt, scareTriggerDistance, type Look } from './scare.ts'
 
@@ -76,7 +76,9 @@ export const blocks: readonly Block[] = [
 ]
 const traversalBlocks = [...blocks, ...openingObstacles].filter(block => block.surface === 'vault' || block.surface === 'climb')
 const supportBlocks = blocks.filter(block => ['floor', 'vault', 'climb', 'furniture', 'fixture'].includes(block.surface))
-const ruinSupportBlocks = [...supportBlocks, ...openingObstacles]
+const houseCollisionBlocks = [...houseBlocks.filter(block => !block.id.startsWith('house-link-')), ...bedroomCollisionBlocks]
+const houseSupportBlocks = houseCollisionBlocks.filter(block => ['floor', 'vault', 'climb', 'furniture', 'fixture'].includes(block.surface))
+const ruinSupportBlocks = [...houseSupportBlocks, ...openingObstacles]
 export type HousePhase = 'explore' | 'scare' | 'blackout' | 'complete'
 
 export type Player = {
@@ -98,7 +100,7 @@ export const startPlayer = (): Player => ({
 export const startGamePlayer = (): Player => ({ ...startPlayer(), ...openingSpawn, opening: startOpening() })
 export type Controls = {
   side: number, forward: number, lookX: number, lookY: number,
-  sprint: boolean, crouch: boolean, interact: boolean, jump: boolean, restart?: boolean,
+  sprint: boolean, crouch: boolean, interact: boolean, jump: boolean, restart?: boolean, skip?: boolean,
 }
 
 function overlaps(block: Block, x: number, y: number, z: number, height: number, toX: number, toZ: number) {
@@ -111,9 +113,9 @@ function overlaps(block: Block, x: number, y: number, z: number, height: number,
 
 // The optional endpoint sweeps along a single horizontal axis.
 function blocked(x: number, y: number, z: number, height: number, player: Player, toX = x, toZ = z) {
-  return blocks.some(block => overlaps(block, x, y, z, height, toX, toZ)) ||
-    (!player.doorOpen && overlaps(door, x, y, z, height, toX, toZ)) ||
-    (!player.houseLinkOpen && overlaps(houseEntrance, x, y, z, height, toX, toZ)) ||
+  return (player.opening ? houseCollisionBlocks : blocks).some(block => overlaps(block, x, y, z, height, toX, toZ)) ||
+    (!player.opening && ((!player.doorOpen && overlaps(door, x, y, z, height, toX, toZ)) ||
+      (!player.houseLinkOpen && overlaps(houseEntrance, x, y, z, height, toX, toZ)))) ||
     (player.housePhase === 'explore' && overlaps(frontDoor, x, y, z, height, toX, toZ)) ||
     (player.opening !== undefined && (doorReleased(player.opening)
       ? openingObstacles.some(block => overlaps(block, x, y, z, height, toX, toZ))
@@ -123,18 +125,18 @@ function blocked(x: number, y: number, z: number, height: number, player: Player
 
 export function crawlAnimationAt(player: Player) {
   const { x, y, z } = player
-  const passage = blocks.find(block =>
+  const passage = (player.opening ? houseCollisionBlocks : blocks).find(block =>
     (block.id === 'crawl-ceiling' || block.id === 'house-2f-crouch-passage') &&
     overlaps(block, x, y, z, standingHeight, x, z))
   if (!passage) return undefined
   return passage.id === 'crawl-ceiling' ? 'Pipe_Crawl_Loop' : 'Crawl_Loop'
 }
 
-function groundBelow(x: number, y: number, z: number, wreckage: boolean) {
+function groundBelow(x: number, y: number, z: number, opening: Opening | undefined) {
   let ground = z < 5 ? 0 : lowerFloor
   const stair = stairHeight(x, z)
   if (stair !== undefined && stair <= y + 1e-7) ground = Math.max(ground, stair)
-  for (const { center: [cx, cy, cz], size: [width, height, length] } of (wreckage ? ruinSupportBlocks : supportBlocks)) {
+  for (const { center: [cx, cy, cz], size: [width, height, length] } of (opening ? doorReleased(opening) ? ruinSupportBlocks : houseSupportBlocks : supportBlocks)) {
     const top = Math.round((cy + height / 2) * 1e8) / 1e8
     const dx = Math.max(0, Math.abs(x - cx) - width / 2)
     const dz = Math.max(0, Math.abs(z - cz) - length / 2)
@@ -147,13 +149,20 @@ function aboveStairs(y: number, surface: number | undefined) {
   return surface === undefined || y >= surface - 1e-7
 }
 
-function startTraversal(player: Player, only?: string): Traversal | null {
+function mantleReady(player: Player) {
+  const opening = player.opening
+  return !opening || opening.phase === 'explore' || (opening.phase === 'tutorial' && opening.tip === 4)
+}
+
+function startTraversal(player: Player, only?: string, kindOnly?: TraversalKind): Traversal | null {
   const base = player.y
   const forward = { x: Math.sin(player.yaw), z: -Math.cos(player.yaw) }
   let nearest = 0.82
   let target: Traversal | null = null
   for (const obstacle of traversalBlocks) {
-    if (only ? obstacle.id !== only : obstacle.id === tutorialMantle && (!player.opening || player.opening.phase !== 'explore')) continue
+    if (player.opening && !obstacle.id.startsWith('house-')) continue
+    if (only ? obstacle.id !== only : obstacle.id === tutorialMantle && !mantleReady(player)) continue
+    if (kindOnly && (obstacle.surface === 'vault' ? 'vault' : 'climb') !== kindOnly) continue
     const kind: TraversalKind = obstacle.surface === 'vault' ? 'vault' : 'climb'
     const top = obstacle.center[1] + obstacle.size[1] / 2
     if (Math.abs(obstacle.center[1] - obstacle.size[1] / 2 - base) > 1e-7) continue
@@ -223,7 +232,7 @@ function facingDoor(player: Player, target: Block) {
 }
 
 export function canOpenDoor(player: Player) {
-  return !player.doorOpen && facingDoor(player, door)
+  return !player.opening && !player.doorOpen && facingDoor(player, door)
 }
 
 // The entry-hall take grabs the player from several metres back, so it does not
@@ -236,7 +245,7 @@ function nearFrontDoor(player: Player) {
 
 export function houseInteraction(player: Player) {
   if (player.housePhase !== 'explore') return null
-  if (!player.houseLinkOpen && facingDoor(player, houseEntrance)) return 'link'
+  if (!player.opening && !player.houseLinkOpen && facingDoor(player, houseEntrance)) return 'link'
   if (facingDoor(player, sisterDoor)) return 'locked'
   if (facingDoor(player, frontDoor)) return 'finish'
   return null
@@ -297,9 +306,8 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
     if (player.opening) moving.opening = advanceTutorial(player.opening, previous, moving, input)
     return moving
   }
-  if (player.grounded && input.interact && player.opening &&
-      (player.opening.phase === 'explore' || (player.opening.phase === 'tutorial' && player.opening.tip === 4))) {
-    const traversal = startTraversal(player, tutorialMantle)
+  if (player.grounded && input.jump && player.opening && mantleReady(player)) {
+    const traversal = startTraversal(player, tutorialMantle, 'climb') ?? startTraversal(player, undefined, 'climb')
     if (traversal) {
       const climbing = advanceTraversal(player, traversal, delta)
       climbing.opening = advanceTutorial(player.opening, previous, climbing, input)
@@ -350,18 +358,22 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
   }
   const x = player.x + (grounded ? moveSpeedX : player.airSpeedX) * delta
   const z = player.z + (grounded ? moveSpeedZ : player.airSpeedZ) * delta
-  if (blocked(x, player.y, player.z, player.height, player)) player.airSpeedX = 0
-  else if (aboveStairs(player.y, stairHeight(x, player.z))) player.x = x
+  // A jump that starts against a low step is still rising when the first frames are
+  // blocked; keep the takeoff momentum so the body carries over once the feet clear it.
+  if (blocked(x, player.y, player.z, player.height, player)) {
+    if (grounded && !takingOff) player.airSpeedX = 0
+  } else if (aboveStairs(player.y, stairHeight(x, player.z))) player.x = x
   const nextStair = stairHeight(player.x, z)
   const followsStair = grounded && !takingOff && nextStair !== undefined && Math.abs(nextStair - player.y) <= 0.18
   const stepY = followsStair ? nextStair : player.y
-  if (blocked(player.x, stepY, z, player.height, player)) player.airSpeedZ = 0
-  else if (aboveStairs(stepY, nextStair)) {
+  if (blocked(player.x, stepY, z, player.height, player)) {
+    if (grounded) player.airSpeedZ = 0
+  } else if (aboveStairs(stepY, nextStair)) {
     player.z = z
     player.y = stepY
   }
 
-  const ground = groundBelow(player.x, player.y, player.z, Boolean(player.opening && doorReleased(player.opening)))
+  const ground = groundBelow(player.x, player.y, player.z, player.opening)
   if (grounded && !takingOff && delta > 0 && player.y > ground) {
     // Keep the actual step velocity when support ends at a platform edge.
     player.airSpeedX = (player.x - previous.x) / delta
