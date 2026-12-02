@@ -9,7 +9,8 @@ import {
   scareShape,
   scareTimeline,
   scareTriggerDistance,
-  blackoutRadiusAt,
+  blackoutAt,
+  coverageDistance,
   doorSwingAt,
   makeScareSetup,
   silhouetteAt,
@@ -74,17 +75,16 @@ assert(quad.opacity === 1)
 // She is dead centre: both edges of her box straddle the middle.
 assert(quad.left < 50 && quad.left + quad.width > 50)
 assert(quad.height > 0)
-// The figure aspect is preserved against a 16:9 frame.
-assert(Math.abs(quad.width / quad.height - scareShape.figureAspect / setup.aspect) < 1e-9)
-// She steps out at a readable size, then fills the frame by the time she lands.
+// She steps out at a readable size, standing fully inside the frame.
 const emergeQuad = silhouetteQuad(setup, scareCue.emergeEnd)
 assert(emergeQuad)
 assert(emergeQuad.height > 20 && emergeQuad.height < 60)
 assert(emergeQuad.top > 0 && emergeQuad.top + emergeQuad.height < 101)
-// Point blank: her head is still in frame and her body runs off the bottom.
+assert(emergeQuad.width > 0 && emergeQuad.width < 100)
+// Point blank: her body runs off every edge of the frame.
 assert(quad.height > 150)
-assert(quad.top > 0 && quad.top < 40)
-assert(quad.top + quad.height > 150)
+assert(quad.width > 100)
+assert(quad.top < 0 && quad.top + quad.height > 100)
 
 // A shut leaf hides the doorway completely; swinging it reveals the black.
 assert.equal(voidPolygon(setup, 0), null)
@@ -99,18 +99,44 @@ assert(width(open) > 5)
 // Both are inside the frame.
 for (const point of [...peeking, ...open]) assert(point.x > 0 && point.x < 100 && point.y > 0 && point.y < 100)
 
-// --- black keeps out of the way until the impact, then eats the frame -----
-assert.equal(blackoutRadiusAt(0), 0)
-assert.equal(blackoutRadiusAt(scareCue.rushEnd), 0)
-assert.equal(blackoutRadiusAt(scareCue.swallowStart), 0)
-const atImpact = blackoutRadiusAt(scareCue.impactEnd - 1e-6)
-// `blackoutRadiusAt` is a CSS `circle(<r>%)` radius, whose 100% is
-// `hypot(w, h) / sqrt(2)`. Turn it back into the share of the frame it covers.
-const circleReference = Math.hypot(16, 9) / Math.SQRT2
-const covered = (radiusPercent) => Math.PI * (radiusPercent / 100 * circleReference) ** 2 / (16 * 9)
-assert(Math.abs(covered(atImpact) - scareShape.swallowedArea) < 1e-6)
-assert.equal(blackoutRadiusAt(scareCue.fadeEnd), 100)
-assert.equal(blackoutRadiusAt(scareCue.total), 100)
+// --- she lands close enough that her own outline covers the frame ----------
+// The rush must end with her silhouette wider than the viewport, otherwise the
+// darkening would be a separate fade rather than her body filling the lens.
+const landedDistance = coverageDistance()
+assert(landedDistance > 0.1 && landedDistance < 1)
+assert.equal(silhouetteAt(scareCue.rushEnd, setup.doorDistance).distance, landedDistance)
+const landedQuad = silhouetteQuad(setup, scareCue.rushEnd)
+assert(landedQuad.width > 100)
+assert(landedQuad.left < 0 && landedQuad.left + landedQuad.width > 100)
+// The impact keeps pressing her in, so the last frames are a wall of black.
+const pressed = silhouetteAt(scareCue.impactEnd - 1e-6, setup.doorDistance)
+assert(pressed.distance < landedDistance)
+assert(pressed.distance >= scareShape.minimumStandoff - 1e-9)
+const pressedQuad = silhouetteQuad(setup, scareCue.impactEnd - 1e-6)
+assert(pressedQuad.width > landedQuad.width)
+assert(pressedQuad.left < 0 && pressedQuad.left + pressedQuad.width > 100)
+
+// --- black keeps out of the way until she lands, then seals the frame -------
+assert.equal(blackoutAt(0), 0)
+assert.equal(blackoutAt(scareCue.emergeEnd), 0)
+assert.equal(blackoutAt(scareCue.rushEnd - 1e-6), 0)
+const justLanded = blackoutAt(scareCue.rushEnd + 1e-6)
+assert(justLanded > 0 && justLanded < 0.01)
+// Sealed by the time the shake stops, so nothing lit survives the impact.
+assert.equal(blackoutAt(scareCue.impactEnd), 1)
+assert.equal(blackoutAt(scareCue.fadeEnd), 1)
+assert.equal(blackoutAt(scareCue.total), 1)
+// Monotonic, and it is an opacity rather than a growing disc.
+for (let i = 1; i <= 20; i++) {
+  const a = scareCue.rushEnd + (i - 1) * (scareCue.impactEnd - scareCue.rushEnd) / 20
+  const b = scareCue.rushEnd + i * (scareCue.impactEnd - scareCue.rushEnd) / 20
+  assert(blackoutAt(b) >= blackoutAt(a))
+}
+// She is what turns the screen black, not the layer: on contact she is already
+// wider than the frame on her own, with the layer still fully clear.
+const contact = silhouetteQuad(setup, scareCue.rushEnd)
+assert(contact.width > 100 && contact.left < 0 && contact.left + contact.width > 100)
+assert.equal(blackoutAt(scareCue.rushEnd), 0)
 
 // --- the overlay frame is serialisable and phase-correct ------------------
 for (const time of [0, scareCue.doorEnd, scareCue.emergeEnd, scareCue.rushEnd, scareCue.impactEnd, scareCue.fadeEnd, scareCue.total]) {

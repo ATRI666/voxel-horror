@@ -232,9 +232,30 @@ export default async function housePlaythrough(play) {
     assert(grabbed.scareTime < 0.5)
     assert(grabbed.x < 12.4 && grabbed.x > 11.4)
     await play.screenshot('house-front-door-scare-start')
-    // Forced pan onto the door, then the leaf swings open and she steps out.
-    await play.waitFor(s => s.scareTime > 2.2, options)
+    // Forced pan onto the door, then the leaf swings open onto a black doorway.
+    // Read the DOM before the screenshot: a capture costs enough frames that the
+    // take would already be past the rush by the time the assertion ran.
+    await play.waitFor(s => s.scareTime > 1.8, options)
+    const doorway = await play.page.evaluate(() => {
+      const voided = document.querySelector('[data-scare-door]')
+      const swallow = document.querySelector('[data-scare-swallow]')
+      return {
+        voidClip: voided === null ? null : voided.style.clipPath,
+        swallowOpacity: swallow === null ? null : swallow.style.opacity,
+      }
+    })
+    await play.screenshot('house-front-door-open')
+    assert(doorway.voidClip?.startsWith('polygon('), 'the doorway should be cut open by now')
+    assert.equal(doorway.swallowOpacity, '0', 'nothing is blacked out before she rushes')
+    // She steps out of it, still a black cut-out, then covers the lens whole: the
+    // frame goes black because she is in front of it, not because a layer faded in.
+    await play.waitFor(s => s.scareTime > 2.24, options)
+    const rush = await play.page.evaluate(() => {
+      const figure = document.querySelector('[data-scare-figure]')
+      return figure === null ? null : Number.parseFloat(figure.style.width)
+    })
     await play.screenshot('house-front-door-scare-rush')
+    assert(rush !== null && rush > 100, `she should span the frame on contact, got ${rush}`)
     await play.waitFor(s => s.housePhase === 'blackout', options)
     await play.screenshot('house-scare-blackout')
     await play.waitFor(s => s.housePhase === 'complete', options)

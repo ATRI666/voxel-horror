@@ -209,7 +209,7 @@ export const guide: Plugin = {
       figure.innerHTML = silhouetteMarkup
       const swallow = document.createElement('div')
       swallow.dataset.scareSwallow = ''
-      swallow.style.cssText = 'position:absolute;inset:0;background:#000;clip-path:circle(0% at 50% 50%)'
+      swallow.style.cssText = 'position:absolute;inset:0;background:#000;opacity:0'
       scareLayer.append(doorVoid, figure, swallow)
       let houseHint: unknown
       let housePhase: unknown
@@ -248,7 +248,9 @@ export const guide: Plugin = {
         const { shift } = overlay
         scareLayer.style.transform = `translate(${shift.x.toFixed(4)}%, ${shift.y.toFixed(4)}%) rotate(${shift.roll.toFixed(4)}deg)`
         doorVoid.style.clipPath = overlay.voidPath ?? 'inset(100%)'
-        swallow.style.clipPath = `circle(${overlay.blackout.toFixed(3)}% at 50% 50%)`
+        // The rush already fills the frame with the silhouette; this only seals
+        // whatever sliver of the corridor her outline leaves open.
+        swallow.style.opacity = overlay.blackout.toFixed(4)
         const box = overlay.figure
         figure.hidden = !box
         if (box) {

@@ -42,22 +42,45 @@ export const scareShape = {
   screamLead: 0.09,
   /** Length of the scream asset. */
   screamSeconds: 3.02,
-  /** Silhouette height in metres; matches the standing eye height. */
+  /** Silhouette height in metres: exactly the player's standing height. */
   figureHeight: 1.72,
   /** Aspect of the figure artwork (width / height). */
   figureAspect: 232 / 956,
-  /** Distance the rush covers; the take ends this close to the lens. */
-  rushTravel: 3.56,
-  /** Never let her pass through the lens if the trigger fired too late. */
-  minimumStandoff: 0.3,
+  /** Player eye height above the floor at the door, matching `standingHeight - 0.12`. */
+  eyeAboveFloor: 1.6,
+  /**
+   * Her outline lands at this multiple of the frame width, so her shoulders run
+   * past both side edges when the rush stops: the picture is her.
+   */
+  frameShare: 1.05,
+  /**
+   * Where the impact presses her to, so the very last frames are her body and
+   * nothing else.
+   */
+  minimumStandoff: 0.05,
   /** Lean into the rush. */
   rushRoll: (2.5 * Math.PI) / 180,
   /** Hard shake amplitude at the moment of contact, in metres / radians. */
   shakeOffset: 0.055,
   shakeRoll: (1.7 * Math.PI) / 180,
-  /** Share of the frame that black has eaten by the end of the impact. */
-  swallowedArea: 0.4,
 } as const
+
+const halfFrameHeight = Math.tan(cameraFieldOfView / 2)
+
+/**
+ * The gap at which her own outline has grown past the frame, so the rush is what
+ * turns the screen black rather than a separate fade or a growing disc.
+ *
+ * She is `figureHeight * figureAspect` = 0.417 m across, which subtends
+ * `breadth / (2 tan(fov/2) aspect d)` of the frame width, so covering the width
+ * takes `d = breadth / (2 tan(fov/2) aspect)`. At that same gap her head is only
+ * 0.12 m above the lens and 1.6 m below it, so both her head and her feet are
+ * already outside the picture: nothing but her is left on screen.
+ */
+export function coverageDistance(aspect = cameraAspect): number {
+  const breadth = scareShape.figureHeight * scareShape.figureAspect
+  return breadth / (2 * halfFrameHeight * aspect * scareShape.frameShare)
+}
 
 const t = scareTimeline
 
@@ -84,8 +107,6 @@ export const scareCue = {
   holdEnd,
   /** The scream drops in just before she commits to the rush. */
   screamStart: emergeEnd - scareShape.screamLead,
-  /** Black starts eating the frame halfway through the impact. */
-  swallowStart: rushEnd + t.impact * 0.5,
   /** Total length of the take. */
   total: holdEnd,
 } as const
@@ -164,10 +185,16 @@ export type Silhouette = {
 /**
  * Distance / opacity / lean of the silhouette at `time`.
  * `doorDistance` is the camera-to-door gap frozen when the take started.
+ *
+ * The rush ends where her own head fills the lens (`coverageDistance`), and the
+ * impact then keeps pressing her in to `minimumStandoff`, so the blackness of the
+ * last frames *is* her silhouette against the lens rather than a separate fade.
  */
 export function silhouetteAt(time: number, doorDistance: number): Silhouette {
-  const reach = Math.min(scareShape.rushTravel, Math.max(0, doorDistance - scareShape.minimumStandoff))
-  const standoff = Math.max(scareShape.minimumStandoff, doorDistance)
+  const landed = Math.max(scareShape.minimumStandoff, coverageDistance())
+  const standoff = Math.max(landed + 1e-6, doorDistance)
+  const start = standoff - scareShape.emergeStep
+  const reach = Math.max(0, start - landed)
   if (time < deadEnd) return { visible: false, distance: standoff, opacity: 0, roll: 0 }
   if (time < emergeEnd) {
     const progress = clamp01((time - deadEnd) / t.emerge)
@@ -190,9 +217,18 @@ export function silhouetteAt(time: number, doorDistance: number): Silhouette {
       roll: scareShape.rushRoll * progress,
     }
   }
+  if (time < impactEnd) {
+    const pressed = easeInOut((time - rushEnd) / t.impact)
+    return {
+      visible: true,
+      distance: landed + (scareShape.minimumStandoff - landed) * pressed,
+      opacity: 1,
+      roll: scareShape.rushRoll,
+    }
+  }
   return {
     visible: true,
-    distance: standoff - scareShape.emergeStep - reach,
+    distance: scareShape.minimumStandoff,
     opacity: 1,
     roll: scareShape.rushRoll,
   }
@@ -219,27 +255,18 @@ export function shakeAt(time: number): Shake {
 }
 
 /**
- * Radius of the growing black disc, in percent of the length a CSS
- * `circle(<r>%)` uses (that reference is `sqrt(w² + h²) / sqrt(2)`), so the
- * overlay can hand the number straight to `clip-path: circle(<r>% at 50% 50%)`
- * and stay correct at any window shape.
- * A disc of radius `R` covers `π R² / (w · h)` of the frame, so the 40% beat is
- * `R = sqrt(0.4 · w · h / π)`.
+ * Opacity of the black the take ends on.
+ *
+ * The rush already slams her outline past every edge of the frame, so all this
+ * layer does is crush out the last slivers of corridor beside her head — and it
+ * does that *during* the impact, so the frame is sealed the instant she hits the
+ * lens rather than easing in afterwards. It is an opacity, not a growing disc:
+ * the black arrives with her body, not from the middle of the screen.
  */
-const frameWidth = 16
-const frameHeight = 9
-const circleReference = Math.hypot(frameWidth, frameHeight) / Math.SQRT2
-const swallowedRadius = 100 * Math.sqrt(
-  (scareShape.swallowedArea * frameWidth * frameHeight) / (Math.PI * circleReference * circleReference),
-)
-
-export function blackoutRadiusAt(time: number): number {
-  if (time < scareCue.swallowStart) return 0
-  if (time < impactEnd) {
-    return swallowedRadius * easeInOut((time - scareCue.swallowStart) / (impactEnd - scareCue.swallowStart))
-  }
-  if (time < fadeEnd) return swallowedRadius + (100 - swallowedRadius) * easeInOut((time - impactEnd) / t.fade)
-  return 100
+export function blackoutAt(time: number): number {
+  if (time < rushEnd) return 0
+  if (time < impactEnd) return easeInOut((time - rushEnd) / t.impact)
+  return 1
 }
 
 export type ScarePhase = 'scare' | 'blackout' | 'complete'
@@ -362,18 +389,38 @@ export function silhouetteQuad(setup: ScareSetup, time: number): SilhouetteQuad 
   if (!figure.visible || figure.opacity <= 0) return null
   const basis = cameraBasis(setup.eye, setup.target)
   const [x, z] = silhouetteFeet(setup, figure.distance)
-  const feet: Vec3Tuple = [x, scareDoor.floor, z]
-  const head: Vec3Tuple = [x, scareDoor.floor + scareShape.figureHeight, z]
-  const bottom = projectToScreen(basis, feet, setup.aspect)
-  const top = projectToScreen(basis, head, setup.aspect)
-  if (!bottom || !top) return null
-  const height = bottom.y - top.y
+  // Her body faces the lens, so its plane is perpendicular to the view direction
+  // rather than to a world axis; take the horizontal axis off that view.
+  const flat = normalize([x - basis.eye[0], 0, z - basis.eye[2]])
+  const across = normalize(cross(flat, [0, 1, 0]))
+  const half = (scareShape.figureHeight * scareShape.figureAspect) / 2
+  const head = scareDoor.floor + scareShape.figureHeight
+  // Corners, not derived sides: at contact she is closer than her own breadth, and
+  // there the projected size is wildly non-linear in depth.
+  const corners: Vec3Tuple[] = [
+    add([x, scareDoor.floor, z], scale(across, -half)),
+    add([x, scareDoor.floor, z], scale(across, half)),
+    add([x, head, z], scale(across, -half)),
+    add([x, head, z], scale(across, half)),
+  ]
+  let left = Infinity
+  let right = -Infinity
+  let top = Infinity
+  let bottom = -Infinity
+  for (const corner of corners) {
+    const point = projectToScreen(basis, corner, setup.aspect)
+    if (!point) return null
+    left = Math.min(left, point.x)
+    right = Math.max(right, point.x)
+    top = Math.min(top, point.y)
+    bottom = Math.max(bottom, point.y)
+  }
+  const height = bottom - top
   if (height <= 0.01) return null
-  const width = height * scareShape.figureAspect / setup.aspect
   return {
-    left: bottom.x - width / 2,
-    top: top.y,
-    width,
+    left,
+    top,
+    width: right - left,
     height,
     opacity: figure.opacity,
     roll: (figure.roll * 180) / Math.PI,
@@ -462,7 +509,7 @@ export type ScareOverlay = {
   /** `clip-path: polygon(...)` for the still-black part of the doorway. */
   readonly voidPath: string | null
   readonly figure: SilhouetteQuad | null
-  /** Radius of the black swallow, as percent of the distance to the farthest corner. */
+  /** Opacity of the final black, 0–1. */
   readonly blackout: number
   /** Screen shift that keeps the overlay glued to the world while the camera shakes. */
   readonly shift: { readonly x: number, readonly y: number, readonly roll: number }
@@ -479,8 +526,10 @@ export function scareOverlay(setup: ScareSetup, time: number): ScareOverlay {
     phase: scarePhaseAt(time),
     voidPath: corners ? polygonPath(corners) : null,
     figure,
-    blackout: blackoutRadiusAt(time),
-    shift: overlayShift(Math.max(scareShape.minimumStandoff, silhouetteAt(time, setup.doorDistance).distance), shake, setup.aspect),
+    blackout: blackoutAt(time),
+    // The overlay is pinned to the doorway, which is the plane it draws, so the
+    // shake compensation uses that depth and stays a few tenths of a percent.
+    shift: overlayShift(setup.doorDistance, shake, setup.aspect),
     scream: screamStarted(time),
   }
 }
