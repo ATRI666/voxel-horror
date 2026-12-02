@@ -1,4 +1,5 @@
 import { Time, Update } from '@forgeax/engine/ecs'
+import { actions, defaultKeyBindings, keyBindingsChannel, readKeyBindings, type Action, type KeyBindings } from '../src/key-bindings.ts'
 import { createBoxGeometry } from '@forgeax/engine/geometry'
 import { FRAME_START_SCAN_SYSTEM_NAME, INPUT_SNAPSHOT_RESOURCE_KEY, type InputSnapshot } from '@forgeax/engine/input'
 import { quat } from '@forgeax/engine/math'
@@ -8,7 +9,8 @@ import type { Plugin } from '@forgeax/engine/plugin'
 import { ANTIALIAS_FXAA, Camera, DirectionalLight, DirectionalShadowFilterValue, Materials, MeshFilter, MeshRenderer, perspective, PointLight, ShadowParticipation } from '@forgeax/engine/render'
 import { ChildOf, Name, PROPAGATE_TRANSFORMS_SYSTEM, sceneEntity, Transform, worldDespawnScene, worldResolveSceneEntity } from '@forgeax/engine/scene'
 import { ok, RenderQueue, type SceneAsset, type SceneEntity } from '@forgeax/engine/types'
-import { blocks, defaultLookSensitivity, door, lookSettingsChannel, maxLookSensitivity, minLookSensitivity, spawn, standingHeight, startPlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
+import { blocks, defaultLookSensitivity, door, houseInteraction, lookSettingsChannel, maxLookSensitivity, minLookSensitivity, spawn, standingHeight, startPlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
+import { frontDoor, houseChannel, houseDecor, houseEntrance, houseLights, sisterDoor } from '../src/house-blockout.ts'
 
 const packageId = definePackageId('682eec1a-8b2d-4c1e-9a15-ebecc2c9f358')
 const sceneKey = 'scene/graybox'
@@ -53,8 +55,22 @@ const testFloorTints = [
   [0.25, 0.25, 0.23, 1],
   [0.22, 0.23, 0.22, 1],
 ] as const
+const houseSurfaces = {
+  floor: [0.30, 0.31, 0.33, 1],
+  wall: [0.58, 0.58, 0.56, 1],
+  lintel: [0.49, 0.40, 0.26, 1],
+  door: [0.38, 0.29, 0.22, 1],
+  trim: [0.32, 0.34, 0.36, 1],
+  vault: [0.45, 0.35, 0.26, 1],
+  climb: [0.33, 0.43, 0.41, 1],
+  furniture: [0.36, 0.37, 0.39, 1],
+  fixture: [0.48, 0.47, 0.44, 1],
+  window: [0.55, 0.65, 0.72, 1],
+  dark: [0.065, 0.053, 0.05, 1],
+  shadow: [0.001, 0.001, 0.001, 1],
+} as const satisfies Record<Block['surface'], readonly number[]>
 
-function box(block: Block, surface: string = block.surface): SceneEntity {
+function box(block: Block, surface: string = block.id.startsWith('house-') ? `house-${block.surface}` : block.surface): SceneEntity {
   return { components: {
     Name: { value: block.id },
     Transform: { pos: block.center, scale: block.size },
@@ -90,7 +106,10 @@ function cameraEye({ x, y, z, yaw, pitch, height }: Player, bob: number): Vec3 {
 }
 
 function makeScene(): SceneAsset {
-  const entities: Record<string, SceneEntity> = Object.fromEntries([...blocks, door].map(block => [block.id, box(block)]))
+  const entities: Record<string, SceneEntity> = Object.fromEntries(
+    [...blocks, door, houseEntrance, sisterDoor, frontDoor, ...houseDecor].map(block => [block.id, box(block)]),
+  )
+  for (const [id, pos, color, intensity] of houseLights) entities[id] = lamp(id, pos, color, intensity)
   entities[brotherBodyKey] = { components: {
     Name: { value: 'Brother first-person body' },
     Transform: brotherBodyTransform(startPlayer()),
@@ -170,6 +189,8 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
       yield () => worldDespawnScene(world, root).unwrap()
       const camera = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, 'camera')).unwrap()
       const doorEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, door.id)).unwrap()
+      const linkEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, houseEntrance.id)).unwrap()
+      const frontEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, frontDoor.id)).unwrap()
       const brotherBody = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, brotherBodyKey)).unwrap()
       const joints = animatedJoints.map(joint =>
         worldResolveSceneEntity(world, root, sceneEntity(sceneKey, brotherJointKey(joint))).unwrap())
@@ -178,6 +199,8 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
 
       let player = startPlayer()
       let lookSensitivity = defaultLookSensitivity
+      let keyBindings: KeyBindings = defaultKeyBindings
+      let editingKeys = false
       let wasPointerLocked = false
       let stridePhase = 0
       let strideWeight = 0
@@ -187,14 +210,29 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
       const airAngles = [-0.28, 0.15, -1.13, -0.92]
       const previousAngles = [0, 0, 0, 0]
       const port = gameHost.port
-      const receiveSensitivity = ({ data }: MessageEvent) => {
+      let inputActive = !port
+      let hint = houseInteraction(player)
+      const receiveSettings = ({ data }: MessageEvent) => {
+        if (data?.channel === 'voxel-horror/input-active' && typeof data.active === 'boolean') {
+          inputActive = data.active
+          wasPointerLocked = false
+          player.jumpBuffer = 0
+        }
         if (data?.channel === lookSettingsChannel && Number.isFinite(data.value)) {
           lookSensitivity = Math.max(minLookSensitivity, Math.min(maxLookSensitivity, data.value))
         }
+        if (data?.channel === keyBindingsChannel) {
+          keyBindings = readKeyBindings(data.bindings)
+          editingKeys = data.editing === true
+          if (editingKeys) {
+            wasPointerLocked = false
+            player.jumpBuffer = 0
+          }
+        }
       }
-      port?.addEventListener('message', receiveSensitivity)
+      port?.addEventListener('message', receiveSettings)
       port?.start()
-      yield () => port?.removeEventListener('message', receiveSensitivity)
+      yield () => port?.removeEventListener('message', receiveSettings)
       const unregisterRead = gameHost.gameProjection?.registerRead({
         id: 'voxel-horror.player',
         title: 'First-person player',
@@ -203,6 +241,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
           const cameraPos = world.get(camera, Transform).unwrap().pos
           return {
             ...player, lookSensitivity, bodyY: body.pos[1], bodyHeightScale: body.scale[1],
+            keyBindings: Object.fromEntries(actions.map(action => [action, [...keyBindings[action]]])),
             bodyJointAngles: [...previousAngles], cameraBob, cameraPos: Array.from(cameraPos),
           }
         },
@@ -215,23 +254,39 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
         before: [PROPAGATE_TRANSFORMS_SYSTEM],
         queries: [],
         fn: () => {
+          if (!inputActive || editingKeys) return
           const { keyboard, mouse } = world.getResource<InputSnapshot>(INPUT_SNAPSHOT_RESOURCE_KEY)
-          const look = mouse.pointerLocked === wasPointerLocked && (mouse.pointerLocked || mouse.button(2))
+          const look = mouse.pointerLocked === wasPointerLocked && (mouse.pointerLocked || mouse.button(1))
           wasPointerLocked = mouse.pointerLocked
           const elapsed = world.getResource(Time).delta
-          const sprint = keyboard.downCode('ShiftLeft') || keyboard.downCode('ShiftRight')
+          const held = (action: Action) => keyBindings[action].some(code => keyboard.downCode(code))
+          const pressed = (action: Action) => keyBindings[action].some(code => keyboard.justPressedCode(code))
+          const sprint = held('sprint')
           const next = updatePlayer(player, {
-            side: Number(keyboard.downCode('KeyD')) - Number(keyboard.downCode('KeyA')),
-            forward: Number(keyboard.downCode('KeyW')) - Number(keyboard.downCode('KeyS')),
+            side: Number(held('right')) - Number(held('left')),
+            forward: Number(held('forward')) - Number(held('backward')),
             lookX: look ? mouse.movementDelta.x : 0,
             lookY: look ? mouse.movementDelta.y : 0,
             sprint,
-            crouch: keyboard.downCode('ControlLeft') || keyboard.downCode('ControlRight'),
-            interact: keyboard.justPressedCode('KeyE'),
-            jump: keyboard.justPressedCode('Space'),
+            crouch: held('crouch'),
+            interact: pressed('interact'),
+            jump: pressed('jump'),
+            restart: pressed('restart'),
           }, elapsed, lookSensitivity)
-          if (next.doorOpen && !player.doorOpen) {
-            world.set(doorEntity, Transform, { pos: [door.center[0], door.center[1] + 2.2, door.center[2]] }).unwrap()
+          if (next.doorOpen !== player.doorOpen) {
+            world.set(doorEntity, Transform, { pos: [door.center[0], door.center[1] + (next.doorOpen ? 2.2 : 0), door.center[2]] }).unwrap()
+          }
+          if (next.houseLinkOpen !== player.houseLinkOpen) {
+            world.set(linkEntity, Transform, { pos: [houseEntrance.center[0] + (next.houseLinkOpen ? 1.28 : 0), houseEntrance.center[1], houseEntrance.center[2]] }).unwrap()
+          }
+          const nextHint = houseInteraction(next)
+          if (nextHint !== hint || next.housePhase !== player.housePhase) {
+            hint = nextHint
+            port?.postMessage({ channel: houseChannel, hint, phase: next.housePhase })
+          }
+          if ((next.housePhase === 'explore') !== (player.housePhase === 'explore')) {
+            const [x, y, z] = frontDoor.center
+            world.set(frontEntity, Transform, { pos: [x, y, z + (next.housePhase === 'explore' ? 0 : 1.1)] }).unwrap()
           }
           const bodyMoved = next.x !== player.x || next.y !== player.y || next.z !== player.z ||
             next.height !== player.height || next.yaw !== player.yaw
@@ -324,7 +379,8 @@ export default definePack({
     const cube = createBoxGeometry(1, 1, 1)
     if (!cube.ok) return cube
     const floorColors = Object.fromEntries(testFloorTints.map((tint, index) => [`practice-floor-${index}`, tint]))
-    const geometry = Object.entries({ ...surfaces, ...floorColors }).flatMap(([surface, color]) => [
+    const whiteboxColors = Object.fromEntries(Object.entries(houseSurfaces).map(([surface, tint]) => [`house-${surface}`, tint]))
+    const geometry = Object.entries({ ...surfaces, ...floorColors, ...whiteboxColors }).flatMap(([surface, color]) => [
       [`material/${surface}`, Materials.standard({
         surfaceModule: 'voxel_horror::graybox_surface',
         parameters: [{ name: 'tint', type: 'color' }],
