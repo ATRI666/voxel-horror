@@ -25,22 +25,21 @@ const step = (player, values, count = 1, elapsed = 1 / 60) => {
 }
 
 // --- the take is exactly the sum of its beats -------------------------------
-const { turn, door, dead, emerge, rush, impact, fade, hold } = scareTimeline
-assert.equal(scareCue.total, turn + door + dead + emerge + rush + impact + fade + hold)
+const { turn, door, dead, emerge, reveal, rush, impact, fade, hold } = scareTimeline
+assert.equal(scareCue.total, turn + door + dead + emerge + reveal + rush + impact + fade + hold)
 assert.equal(scareCue.doorStart, turn)
 assert.equal(scareCue.doorEnd, turn + door)
 assert.equal(scareCue.deadEnd, scareCue.doorEnd + dead)
 assert.equal(scareCue.emergeEnd, scareCue.deadEnd + emerge)
-assert.equal(scareCue.rushEnd, scareCue.emergeEnd + rush)
+assert.equal(scareCue.rushStart, scareCue.emergeEnd + reveal)
+assert.equal(scareCue.rushEnd, scareCue.rushStart + rush)
 assert.equal(scareCue.impactEnd, scareCue.rushEnd + impact)
 assert.equal(scareCue.fadeEnd, scareCue.impactEnd + fade)
 assert.equal(scareCue.holdEnd, scareCue.fadeEnd + hold)
-assert.equal(scareCue.screamStart, scareCue.sealEnd - scareShape.screamLead)
-// The attack lands while the frame is going black, not in the clear before it.
-assert(scareCue.screamStart > scareCue.sealStart)
-assert(scareCue.screamStart < scareCue.sealEnd)
+assert.equal(scareCue.screamStart, scareCue.rushStart)
+assert.equal(scareOverlay(makeScareSetup([scareDoor.x - 4, lowerFloor + 1.6, scareDoor.z]), scareCue.rushStart - 1e-6).scream, false)
 // The black must outlast the scream: its tail rings out inside the hold.
-assert(scareCue.screamStart + scareShape.screamSeconds <= scareCue.holdEnd)
+assert(scareCue.screamStart + scareShape.screamSeconds - scareShape.screamAttackOffset <= scareCue.holdEnd)
 assert(scareCue.screamStart + scareShape.screamSeconds > scareCue.fadeEnd)
 
 // --- the door swings a clean 106 degrees, eased, then stops ----------------
@@ -67,7 +66,7 @@ assert(landed.distance >= scareShape.minimumStandoff - 1e-9)
 assert(landed.distance < emerged.distance)
 assert(Math.abs(landed.roll - scareShape.rushRoll) < 1e-9)
 // Accelerating: half the beat covers less than half the travel.
-const halfway = silhouetteAt(scareCue.emergeEnd + rush / 2, setup.doorDistance)
+const halfway = silhouetteAt(scareCue.rushStart + rush / 2, setup.doorDistance)
 assert(halfway.distance > (emerged.distance + landed.distance) / 2)
 
 // --- screen-space overlay stays on screen and inside the frame ------------
@@ -79,6 +78,9 @@ assert(quad.left < 50 && quad.left + quad.width > 50)
 assert(quad.height > 0)
 // She steps out at a readable size, standing fully inside the frame.
 const emergeQuad = silhouetteQuad(setup, scareCue.emergeEnd)
+assert.deepEqual(silhouetteQuad(setup, scareCue.rushStart), emergeQuad)
+assert(silhouetteAt(scareCue.rushStart + 1 / 60, setup.doorDistance).distance < emerged.distance - 0.08)
+assert(emerged.distance < setup.doorDistance - 0.75)
 assert(emergeQuad)
 assert(emergeQuad.height > 20 && emergeQuad.height < 60)
 assert(emergeQuad.top > 0 && emergeQuad.top + emergeQuad.height < 101)

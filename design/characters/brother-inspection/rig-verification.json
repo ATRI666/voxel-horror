@@ -1,0 +1,153 @@
+{
+  "source_and_roundtrip_meshes": {
+    "Backpack": [
+      1996,
+      0,
+      1,
+      1,
+      [
+        0.31368,
+        0.29717,
+        0.41274
+      ]
+    ],
+    "Face": [
+      102,
+      0,
+      1,
+      1,
+      [
+        0.24764,
+        0.06604,
+        0.13208
+      ]
+    ],
+    "Hair": [
+      4108,
+      0,
+      1,
+      1,
+      [
+        0.41274,
+        0.3467,
+        0.37972
+      ]
+    ],
+    "Head": [
+      1184,
+      0,
+      1,
+      1,
+      [
+        0.37972,
+        0.26415,
+        0.19811
+      ]
+    ],
+    "Hood": [
+      366,
+      0,
+      1,
+      1,
+      [
+        0.31368,
+        0.08255,
+        0.13208
+      ]
+    ],
+    "LeftArm": [
+      2050,
+      0,
+      1,
+      1,
+      [
+        0.14858,
+        0.14858,
+        0.59434
+      ]
+    ],
+    "LeftLeg": [
+      3992,
+      0,
+      1,
+      1,
+      [
+        0.14858,
+        0.23113,
+        0.875
+      ]
+    ],
+    "RightArm": [
+      2050,
+      0,
+      1,
+      1,
+      [
+        0.14858,
+        0.14858,
+        0.59434
+      ]
+    ],
+    "RightLeg": [
+      3992,
+      0,
+      1,
+      1,
+      [
+        0.14858,
+        0.23113,
+        0.875
+      ]
+    ],
+    "Tie": [
+      222,
+      0,
+      1,
+      1,
+      [
+        0.08255,
+        0.03302,
+        0.33019
+      ]
+    ],
+    "Torso": [
+      2626,
+      0,
+      1,
+      1,
+      [
+        0.3467,
+        0.21462,
+        0.54481
+      ]
+    ]
+  },
+  "bone_parents": {
+    "Root": null,
+    "Hips": "Root",
+    "Chest": "Hips",
+    "HeadBone": "Chest",
+    "LeftUpperArm": "Chest",
+    "LeftLowerArm": "LeftUpperArm",
+    "RightUpperArm": "Chest",
+    "RightLowerArm": "RightUpperArm",
+    "LeftUpperLeg": "Hips",
+    "LeftLowerLeg": "LeftUpperLeg",
+    "RightUpperLeg": "Hips",
+    "RightLowerLeg": "RightUpperLeg"
+  },
+  "joint_motion_max_distance": {
+    "LeftArm 15": 0.07785,
+    "LeftArm 45": 0.22823,
+    "LeftArm 90": 0.42172,
+    "LeftLeg 15": 0.122,
+    "LeftLeg 45": 0.35767,
+    "LeftLeg 90": 0.66089,
+    "RightArm 15": 0.07785,
+    "RightArm 45": 0.22823,
+    "RightArm 90": 0.42172,
+    "RightLeg 15": 0.122,
+    "RightLeg 45": 0.35767,
+    "RightLeg 90": 0.66089
+  }
+}

@@ -1,0 +1,771 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "HeadBone",
+        "LeftLowerArm",
+        "LeftUpperArm",
+        "RightLowerArm",
+        "RightUpperArm",
+        "Chest",
+        "LeftLowerLeg",
+        "LeftUpperLeg",
+        "RightLowerLeg",
+        "RightUpperLeg",
+        "Hips",
+        "Root",
+        "Backpack",
+        "Face",
+        "Hair",
+        "Head",
+        "Hood",
+        "LeftArm",
+        "LeftLeg",
+        "RightArm",
+        "RightLeg",
+        "Tie",
+        "Torso",
+        "ARM_Brother"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "brother-animated.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Backpack"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Face"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Hair"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Head"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Hood"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LeftArm"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LeftLeg"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:RightArm"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:RightLeg"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Tie"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Torso"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:Backpack": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23657-be87-7847-9d57-9bad7f853905",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:Face": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23657-be87-7847-9d57-9bad7f853905",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:Hair": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23657-be87-7847-9d57-9bad7f853905",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:Head": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23657-be87-7847-9d57-9bad7f853905",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:Hood": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23657-be87-7847-9d57-9bad7f853905",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:LeftArm": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23657-be87-7847-9d57-9bad7f853905",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:LeftLeg": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23657-be87-7847-9d57-9bad7f853905",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:RightArm": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23657-be87-7847-9d57-9bad7f853905",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:RightLeg": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23657-be87-7847-9d57-9bad7f853905",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:Tie": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23657-be87-7847-9d57-9bad7f853905",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:Torso": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a23657-be87-7847-9d57-9bad7f853905",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a23657-be86-715d-a70a-07d4e5d94dbe",
+      "kind": "mesh",
+      "name": "Backpack",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:Backpack"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9ba378d9ce38",
+      "kind": "mesh",
+      "name": "Face",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:Face"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9ba413fdef60",
+      "kind": "mesh",
+      "name": "Hair",
+      "sourceIndex": 2,
+      "sourceKey": "mesh:Hair"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9ba5bb771afb",
+      "kind": "mesh",
+      "name": "Head",
+      "sourceIndex": 3,
+      "sourceKey": "mesh:Head"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9ba6cdb86e1a",
+      "kind": "mesh",
+      "name": "Hood",
+      "sourceIndex": 4,
+      "sourceKey": "mesh:Hood"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9ba7a08ec0d3",
+      "kind": "mesh",
+      "name": "LeftArm",
+      "sourceIndex": 5,
+      "sourceKey": "mesh:LeftArm"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9ba861bdbde0",
+      "kind": "mesh",
+      "name": "LeftLeg",
+      "sourceIndex": 6,
+      "sourceKey": "mesh:LeftLeg"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9ba9313cdbdc",
+      "kind": "mesh",
+      "name": "RightArm",
+      "sourceIndex": 7,
+      "sourceKey": "mesh:RightArm"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9baa6d6771d4",
+      "kind": "mesh",
+      "name": "RightLeg",
+      "sourceIndex": 8,
+      "sourceKey": "mesh:RightLeg"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bab902fde6e",
+      "kind": "mesh",
+      "name": "Tie",
+      "sourceIndex": 9,
+      "sourceKey": "mesh:Tie"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bacc48d3d8d",
+      "kind": "mesh",
+      "name": "Torso",
+      "sourceIndex": 10,
+      "sourceKey": "mesh:Torso"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bad7f853905",
+      "kind": "material",
+      "name": "Material_0",
+      "sourceIndex": 0,
+      "sourceKey": "material:Material_0"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9baef6dbd31f",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9baf5750ffba",
+      "kind": "skeleton",
+      "sourceIndex": 0,
+      "sourceKey": "skeleton"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bb00caba892",
+      "kind": "skin",
+      "sourceIndex": 0,
+      "sourceKey": "skin"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bb17c3cccd7",
+      "kind": "animation-clip",
+      "name": "Idle",
+      "sourceIndex": 0,
+      "sourceKey": "animation-clip:Idle"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bb2309d7212",
+      "kind": "animation-clip",
+      "name": "Walk",
+      "sourceIndex": 1,
+      "sourceKey": "animation-clip:Walk"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bb3fd7799ca",
+      "kind": "animation-clip",
+      "name": "Run",
+      "sourceIndex": 2,
+      "sourceKey": "animation-clip:Run"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bb438469c21",
+      "kind": "animation-clip",
+      "name": "Jump",
+      "sourceIndex": 3,
+      "sourceKey": "animation-clip:Jump"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bb5759c8a17",
+      "kind": "animation-clip",
+      "name": "Land",
+      "sourceIndex": 4,
+      "sourceKey": "animation-clip:Land"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bb649b84af0",
+      "kind": "animation-clip",
+      "name": "Crouch",
+      "sourceIndex": 5,
+      "sourceKey": "animation-clip:Crouch"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bb746888713",
+      "kind": "animation-clip",
+      "name": "Climb_Start",
+      "sourceIndex": 6,
+      "sourceKey": "animation-clip:Climb_Start"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bb876c073af",
+      "kind": "animation-clip",
+      "name": "Climb_Loop",
+      "sourceIndex": 7,
+      "sourceKey": "animation-clip:Climb_Loop"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bb985b937c6",
+      "kind": "animation-clip",
+      "name": "Climb_End",
+      "sourceIndex": 8,
+      "sourceKey": "animation-clip:Climb_End"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bba8172d6b2",
+      "kind": "animation-clip",
+      "name": "Vault_Low",
+      "sourceIndex": 9,
+      "sourceKey": "animation-clip:Vault_Low"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bbb5c89eaae",
+      "kind": "animation-clip",
+      "name": "Crawl_Loop",
+      "sourceIndex": 10,
+      "sourceKey": "animation-clip:Crawl_Loop"
+    },
+    {
+      "guid": "01a23657-be87-7847-9d57-9bbc41ecdfdf",
+      "kind": "animation-clip",
+      "name": "Pipe_Crawl_Loop",
+      "sourceIndex": 11,
+      "sourceKey": "animation-clip:Pipe_Crawl_Loop"
+    }
+  ]
+}
