@@ -5,6 +5,7 @@ import type {} from '@forgeax/engine/app'
 import { ok } from '@forgeax/engine/types'
 import { defaultLookSensitivity, lookSettingsChannel, maxLookSensitivity, minLookSensitivity } from '../src/graybox.ts'
 import { actions, actionNames, canBindKey, defaultKeyBindings, keyBindingsChannel, keyBindingsStorage, keyLabel, readKeyBindings, type Action } from '../src/key-bindings.ts'
+import { installOpeningHud } from './opening/opening-hud.ts'
 import { bindBrowserGameInput } from './browser-game-input.ts'
 import { houseChannel } from '../src/house-blockout.ts'
 import { scareChannel, scareShape, type ScareOverlay } from '../src/scare.ts'
@@ -69,6 +70,7 @@ export const guide: Plugin = {
         }
         const movement = (['forward', 'left', 'backward', 'right'] as const).map(labels).join(' ')
         renderHouse()
+        openingHud.render()
         controls.textContent = `${movement} 移动 · ${labels('sprint')} 疾跑 · ${labels('crouch')} 蹲伏 · ${labels('jump')} 跳跃／翻越／攀爬 · ${labels('interact')} 开门`
       }
       const sendKeys = () => port?.postMessage({ channel: keyBindingsChannel, bindings, editing: !keyPanel.hidden })
@@ -302,6 +304,8 @@ export const guide: Plugin = {
       yield () => port?.removeEventListener('message', receiveHouse)
       panel.append(keyPanel, controls, look, settings, keySettings, adjustment)
       guide.append(panel, crosshair, hint, scareLayer, blackout)
+      const openingHud = installOpeningHud(guide, controls, crosshair, port, labels, () => audio)
+      yield openingHud.dispose
       root.append(guide)
       yield () => guide.remove()
       yield bindBrowserGameInput(guide, port)

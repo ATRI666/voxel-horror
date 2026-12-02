@@ -1,4 +1,5 @@
 import type { Block, Vec3 } from './graybox.ts'
+import { openingProps, tutorialJump, tutorialMantle, windowLight } from './opening.ts'
 
 export const houseChannel = 'voxel-horror/house'
 export const lowerFloor = -3.16
@@ -33,6 +34,7 @@ export function stairHeight(x: number, z: number): number | undefined {
 
 export const houseBlocks: Block[] = []
 export const houseDecor: Block[] = []
+export const openingObstacles: Block[] = []
 
 type Range = readonly [number, number]
 type Opening = readonly [number, number]
@@ -84,6 +86,31 @@ floor('house-2f-ceiling', [-4, 8], 3.16, [5, 17])
 partition('house-2f-wall-north', 'z', 5, [-4, studyWest], 0, [[-2.3, -1]])
 partition('house-2f-wall-south', 'z', 17, [-4, 8], 0)
 partition('house-2f-wall-west', 'x', -4, [9, 17], 0)
+partition('house-promise-divider', 'x', -4, [5, 9], 0, [[7.575, 8.825]])
+volume(tutorialJump, [2.83, 3.19], [0, 0.24], [9.06, 11.64], 'fixture', openingObstacles)
+volume(tutorialMantle, [4.55, 5.45], [0, 1.04], [9.08, 11.62], 'climb', openingObstacles)
+volume('house-promise-hall-jump-board', [1.96, 2.04], [0.001, 0.009], [9.42, 11.22], 'lintel', houseDecor)
+volume('house-promise-hall-mantle-edge', [4.54, 4.57], [0.985, 1.037], [9.12, 11.57], 'lintel', houseDecor)
+volume('house-promise-hall-debris', [-3.8, -2.77], [0, 0.1], [7.65, 9.05], 'dark', houseDecor)
+volume('house-promise-hall-rubble-a', [-3.8, -3.29], [0.07, 0.35], [8.61, 8.93], 'fixture', houseDecor)
+volume('house-promise-hall-rubble-b', [-2.8, -2.3], [0, 0.19], [7.82, 8.31], 'trim', houseDecor)
+volume('house-promise-hall-plaster', [-3.45, -2.05], [0.7, 1.85], [8.88, 8.92], 'dark', houseDecor)
+volume('house-promise-hall-crack-a', [-3.9, -2.75], [0.001, 0.007], [8.35, 8.43], 'dark', houseDecor)
+volume('house-promise-hall-crack-b', [-2.78, -2.72], [0.001, 0.009], [7.86, 8.4], 'dark', houseDecor)
+volume('house-promise-hall-crack-c', [-2.74, -1.8], [0.001, 0.007], [7.84, 7.92], 'dark', houseDecor)
+volume('house-promise-hall-cabinet', [-2.85, -2], [0.13, 1.2], [8.58, 8.91], 'trim', houseDecor)
+volume('house-promise-hall-beam', [-3.91, -2.1], [2.03, 2.3], [8.7, 8.88], 'furniture', houseDecor)
+window('house-promise-window', [-10.9, -9.3], 5, 0)
+volume(openingProps.curtainLeft, [-10.96, -10.09], [1.12, 2.45], [5.14, 5.21], 'trim', houseDecor)
+volume(openingProps.curtainRight, [-10.11, -9.24], [1.12, 2.45], [5.14, 5.21], 'trim', houseDecor)
+volume(openingProps.blanket, [-8.85, -7.39], [0.53, 0.64], [6.35, 7.49], 'trim', houseDecor)
+volume(openingProps.wardrobe, [-13.285, -13.235], [0.07, 1.9], [6.18, 8.58], 'door', houseDecor)
+volume(openingProps.water, [-11.126, -11.074], [0.94, 1.21], [10.60, 10.65], 'window', houseDecor)
+volume('house-promise-rug', [-8.9, -6.3], [0.001, 0.018], [6.64, 8.27], 'lintel', houseDecor)
+volume('house-promise-bedside-table', [-7.22, -6.65], [0, 0.49], [5.35, 5.82], 'door', houseDecor)
+volume('house-promise-book', [-7.1, -6.82], [0.49, 0.56], [5.42, 5.68], 'vault', houseDecor)
+volume('house-promise-wall-print', [-12.05, -11.34], [1.61, 2.1], [5.085, 5.11], 'door', houseDecor)
+volume('house-promise-wall-print-image', [-11.99, -11.4], [1.67, 2.04], [5.111, 5.13], 'vault', houseDecor)
 floor('house-2f-bedroom-extension', [-14.2, -4], 0, [5, 14.1])
 floor('house-2f-bedroom-extension-ceiling', [-14.2, -4], 3.16, [5, 14.1])
 partition('house-2f-bedroom-north-extension', 'z', 5, [-14.2, -4], 0)
@@ -184,6 +211,8 @@ volume('house-scare-recess-ceiling', recess, [lowerFloor + 2.16, lowerFloor + 2.
 volume('house-scare-shadow', [exitCorridorEnd + 0.48, exitCorridorEnd + 0.63], [lowerFloor + 0.12, lowerFloor + 2.04], [exitCenterZ - 0.27, exitCenterZ + 0.27], 'shadow', houseDecor)
 
 export const houseLights = [
+  [windowLight, [-10.1, 1.95, 5.34], [1, 0.82, 0.54], 1.2],
+  ['house-promise-ruin-light', [-3.05, 1.7, 8.62], [0.46, 0.61, 0.91], 5],
   ['house-link-light', [-1.65, 2.1, 4.2], [0.82, 0.87, 1], 8],
   ['house-2f-bedroom-light', [-2, 2.62, 7.2], [0.98, 0.92, 0.81], 18],
   ['house-2f-bedroom-bed-light', [-8.6, 2.62, 7.0], [0.98, 0.92, 0.81], 16],
