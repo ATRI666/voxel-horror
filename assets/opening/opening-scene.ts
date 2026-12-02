@@ -9,7 +9,7 @@ import { bedroomDoorLocal, bedroomHallFrame, bedroomPoint, bedroomWindowProgress
 import { bedroomCurtains, bedroomDaylight, bedroomExterior, bedroomSash, bedroomSun, curtainHomes, sashHome, windowOpeningFor } from './bedroom.ts'
 
 export const outsideBedroomScenery = 'outside-bedroom'
-export const sisterSceneGuid = '01a236b7-3004-7d13-bc43-ab28ad9879bc'
+export const sisterSceneGuid = '01a237c9-08d1-73c7-9cd1-78814d96ef51'
 export const sisterActor = 'house-promise-sister'
 const hidden: Vec3 = [0, -50, 0]
 const axisY: Vec3 = [0, 1, 0]
