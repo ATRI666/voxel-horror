@@ -4,9 +4,11 @@ import { scarePhaseAt, scareTriggerDistance, type Look } from './scare.ts'
 export type Vec3 = readonly [number, number, number]
 export type Block = { id: string, center: Vec3, size: Vec3, surface: 'floor' | 'wall' | 'lintel' | 'door' | 'trim' | 'vault' | 'climb' | 'furniture' | 'fixture' | 'window' | 'dark' | 'shadow' }
 type TraversalKind = 'vault' | 'climb'
+export const mantleReachEnd = 0.24
+const mantleLiftEnd = 0.66
 type Traversal = {
   kind: TraversalKind, progress: number,
-  fromX: number, fromZ: number, toX: number, toZ: number, base: number, top: number,
+  fromX: number, fromZ: number, gripX: number, gripZ: number, toX: number, toZ: number, base: number, top: number,
 }
 const traversalFaces = [
   { axis: 'x', across: 'z', axisIndex: 0, acrossIndex: 2, sign: -1 },
@@ -113,6 +115,15 @@ function blocked(x: number, y: number, z: number, height: number, player: Player
     overlaps(sisterDoor, x, y, z, height, toX, toZ)
 }
 
+export function crawlAnimationAt(player: Player) {
+  const { x, y, z } = player
+  const passage = blocks.find(block =>
+    (block.id === 'crawl-ceiling' || block.id === 'house-2f-crouch-passage') &&
+    overlaps(block, x, y, z, standingHeight, x, z))
+  if (!passage) return undefined
+  return passage.id === 'crawl-ceiling' ? 'Pipe_Crawl_Loop' : 'Crawl_Loop'
+}
+
 function groundBelow(x: number, y: number, z: number) {
   let ground = z < 5 ? 0 : lowerFloor
   const stair = stairHeight(x, z)
@@ -153,8 +164,14 @@ function startTraversal(player: Player): Traversal | null {
       if (blocked(player.x, base, player.z, standingHeight + crossY - base, player) ||
         blocked(player.x, crossY, player.z, standingHeight, player, landing.x, landing.z) ||
         blocked(landing.x, landingY, landing.z, standingHeight + crossY - landingY, player)) continue
+      const grip = { x: player.x, z: player.z }
+      if (kind === 'climb') {
+        grip[axis] = center + sign * (halfWidth + Math.min(distance, 0.43))
+        if (blocked(player.x, base, player.z, standingHeight, player, grip.x, grip.z)) continue
+      }
       nearest = distance
-      target = { kind, progress: 0, fromX: player.x, fromZ: player.z, toX: landing.x, toZ: landing.z, base, top }
+      target = { kind, progress: 0, fromX: player.x, fromZ: player.z,
+        gripX: grip.x, gripZ: grip.z, toX: landing.x, toZ: landing.z, base, top }
     }
   }
   return target
@@ -162,18 +179,21 @@ function startTraversal(player: Player): Traversal | null {
 
 function advanceTraversal(player: Player, traversal: Traversal, delta: number): Player {
   const vault = traversal.kind === 'vault'
-  const liftEnd = vault ? 0.32 : 0.64
+  const liftEnd = vault ? 0.32 : mantleLiftEnd
   const crossEnd = vault ? 0.7 : 1
-  const progress = Math.min(1, traversal.progress + delta / (vault ? 0.57 : 0.82))
+  const progress = Math.min(1, traversal.progress + delta / (vault ? 0.57 : 0.9))
   const smooth = (value: number) => {
     const t = Math.min(1, Math.max(0, value))
     return t * t * (3 - 2 * t)
   }
   const cross = smooth((progress - liftEnd) / (crossEnd - liftEnd))
   const descent = vault ? smooth((progress - crossEnd) / (1 - crossEnd)) : 0
-  player.x = traversal.fromX + (traversal.toX - traversal.fromX) * cross
-  player.z = traversal.fromZ + (traversal.toZ - traversal.fromZ) * cross
-  player.y = traversal.base + (traversal.top - traversal.base + (vault ? 0.06 : 0)) * smooth(progress / liftEnd) * (1 - descent)
+  const reach = vault ? 0 : smooth(progress / mantleReachEnd)
+  const x = traversal.fromX + (traversal.gripX - traversal.fromX) * reach
+  const z = traversal.fromZ + (traversal.gripZ - traversal.fromZ) * reach
+  player.x = x + (traversal.toX - x) * cross
+  player.z = z + (traversal.toZ - z) * cross
+  player.y = traversal.base + (traversal.top - traversal.base + (vault ? 0.06 : 0)) * smooth(vault ? progress / liftEnd : (progress - mantleReachEnd) / (liftEnd - mantleReachEnd)) * (1 - descent)
   player.verticalSpeed = player.airSpeedX = player.airSpeedZ = 0
   player.grounded = progress === 1
   player.traversal = progress === 1 ? null : { ...traversal, progress }
@@ -258,7 +278,8 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
   player.jumpBuffer = input.crouch ? 0 : input.jump ? jumpBufferSeconds : Math.max(0, player.jumpBuffer - delta)
   const takingOff = grounded && delta > 0 && player.jumpBuffer > 0 && player.crouchProgress === 0
   if (takingOff) player.jumpBuffer = 0
-  if (takingOff && input.forward > 0) {
+  // Sprint + jump keeps the running takeoff even inside the obstacle grab range.
+  if (takingOff && input.forward > 0 && !input.sprint) {
     const traversal = startTraversal(player)
     if (traversal) return advanceTraversal(player, traversal, delta)
   }

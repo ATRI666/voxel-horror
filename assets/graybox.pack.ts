@@ -1,3 +1,5 @@
+import { ADVANCE_ANIMATION_PLAYER_SYSTEM, AnimationPlayer, AnimationTargetId, bindAnimationTargets } from '@forgeax/engine/animation'
+import { Skin } from '@forgeax/engine/skinning'
 import { Time, Update } from '@forgeax/engine/ecs'
 import { actions, defaultKeyBindings, keyBindingsChannel, readKeyBindings, type Action, type KeyBindings } from '../src/key-bindings.ts'
 import { createBoxGeometry } from '@forgeax/engine/geometry'
@@ -7,9 +9,9 @@ import { AssetGuid } from '@forgeax/engine/pack/guid'
 import { definePack, definePackageId } from '@forgeax/engine/pack/source'
 import type { Plugin } from '@forgeax/engine/plugin'
 import { ANTIALIAS_FXAA, Camera, DirectionalLight, DirectionalShadowFilterValue, Materials, MeshFilter, MeshRenderer, perspective, PointLight, ShadowParticipation } from '@forgeax/engine/render'
-import { ChildOf, Name, PROPAGATE_TRANSFORMS_SYSTEM, sceneEntity, Transform, worldDespawnScene, worldResolveSceneEntity } from '@forgeax/engine/scene'
+import { ChildOf, Name, PROPAGATE_TRANSFORMS_SYSTEM, readPresentationWorldMatrix, sceneEntity, Transform, worldDespawnScene, worldResolveSceneEntity } from '@forgeax/engine/scene'
 import { ok, RenderQueue, type SceneAsset, type SceneEntity } from '@forgeax/engine/types'
-import { blocks, defaultLookSensitivity, door, houseInteraction, lookSettingsChannel, maxLookSensitivity, minLookSensitivity, spawn, standingHeight, startPlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
+import { blocks, crawlAnimationAt, defaultLookSensitivity, door, houseInteraction, lookSettingsChannel, mantleReachEnd, maxLookSensitivity, minLookSensitivity, spawn, standingHeight, startPlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
 import { frontDoor, houseChannel, houseDecor, houseEntrance, houseLights, sisterDoor } from '../src/house-blockout.ts'
 import { doorSwingAt, makeScareSetup, scareCamera, scareChannel, scareDoor, scareOverlay, type Look, type ScareSetup } from '../src/scare.ts'
 
@@ -19,30 +21,31 @@ const guid = (key: string) => AssetGuid.derive(packageId, key)
 const guidText = (key: string) => AssetGuid.format(guid(key))
 export const engineRootGuid = guidText('plugin/engine')
 const brotherBodyKey = 'brother-body'
-const brotherMeshes = {
-  'right-leg': '01a234a7-cdab-76b9-9770-b9f6d79c33af',
-  torso: '01a234a7-cdad-768c-b2b5-ef1a699348ba',
-  'right-arm': '01a234a7-cdad-768c-b2b5-ef1b371b3649',
-  'left-leg': '01a234a7-cdad-768c-b2b5-ef1c7b591e74',
-  'left-arm': '01a234a7-cdad-768c-b2b5-ef1ddcbbf9cd',
-  backpack: '01a234a7-cdad-768c-b2b5-ef1ed4f0e9f8',
-  hood: '01a234a7-cdad-768c-b2b5-ef1fdaa20e7c',
-  tie: '01a234a7-cdad-768c-b2b5-ef217430cf05',
+const brotherScene = '01a23657-be87-7847-9d57-9baef6dbd31f'
+const brotherClips = {
+  Idle: { guid: '01a23657-be87-7847-9d57-9bb17c3cccd7', duration: 2.4 },
+  Walk: { guid: '01a23657-be87-7847-9d57-9bb2309d7212', duration: 1.12 },
+  Run: { guid: '01a23657-be87-7847-9d57-9bb3fd7799ca', duration: 0.74 },
+  Jump: { guid: '01a23657-be87-7847-9d57-9bb438469c21', duration: 0.64 },
+  Land: { guid: '01a23657-be87-7847-9d57-9bb5759c8a17', duration: 0.5 },
+  Crouch: { guid: '01a23657-be87-7847-9d57-9bb649b84af0', duration: 0.58 },
+  Climb_Start: { guid: '01a23657-be87-7847-9d57-9bb746888713', duration: 0.68 },
+  Climb_End: { guid: '01a23657-be87-7847-9d57-9bb985b937c6', duration: 1.18 },
+  Vault_Low: { guid: '01a23657-be87-7847-9d57-9bba8172d6b2', duration: 0.83 },
+  Crawl_Loop: { guid: '01a23657-be87-7847-9d57-9bbb5c89eaae', duration: 1.54 },
+  Pipe_Crawl_Loop: { guid: '01a23657-be87-7847-9d57-9bbc41ecdfdf', duration: 1.85 },
 } as const
+type BrotherClip = keyof typeof brotherClips
+type BrotherAction = BrotherClip | 'Crouch_Walk'
+const clipNames = Object.keys(brotherClips) as BrotherClip[]
 const brotherHeadMeshes = {
   head: '01a234a7-cdad-768c-b2b5-ef201ef7fe9c',
   hair: '01a234a7-cdad-768c-b2b5-ef22163d9a7b',
 } as const
 const headShadowMaterial = 'material/brother-head-shadow'
-const brotherJoints = {
-  'right-leg': [-0.0825, 0.83, 0],
-  'left-leg': [0.0825, 0.83, 0],
-  'right-arm': [-0.23, 1.22, 0],
-  'left-arm': [0.23, 1.22, 0],
-} as const satisfies Record<string, Vec3>
-type BrotherJoint = keyof typeof brotherJoints
-const animatedJoints = Object.keys(brotherJoints) as BrotherJoint[]
-const brotherJointKey = (joint: BrotherJoint) => `brother-${joint}-joint`
+const collarKey = 'brother-collar-lining'
+// Skin joint order comes from the imported GLB.
+const jointNames = ["Root","Hips","Chest","HeadBone","LeftUpperArm","LeftLowerArm","RightUpperArm","RightLowerArm","LeftUpperLeg","LeftLowerLeg","RightUpperLeg","RightLowerLeg"] as const
 const surfaces = {
   floor: [0.10, 0.13, 0.15, 1],
   wall: [0.21, 0.26, 0.28, 1],
@@ -89,20 +92,22 @@ function lamp(name: string, pos: Vec3, color: Vec3, intensity: number): SceneEnt
   } }
 }
 
-function brotherBodyTransform({ x, y, z, yaw, height }: Player) {
+function brotherBodyTransform({ x, y, z, yaw, height }: Player, setback = 0) {
   // The GLB faces +Z and shares one character-space origin across its meshes.
   const halfTurn = (Math.PI - yaw) / 2
-  const eyeOffset = 0.1
+  const lowered = 1 - height / standingHeight
+  // Keep the leaning chest clear of the first-person eye as it descends.
+  const eyeOffset = 0.12 + 0.31 * lowered + setback
   return {
     pos: [x - Math.sin(yaw) * eyeOffset, y, z + Math.cos(yaw) * eyeOffset] as const,
     quat: [0, Math.sin(halfTurn), 0, Math.cos(halfTurn)] as const,
-    scale: [1, height / standingHeight, 1] as const,
+    scale: [1, 1 - 0.69 * lowered, 1] as const,
   }
 }
 
-function cameraEye({ x, y, z, yaw, pitch, height }: Player, bob: number): Vec3 {
+function cameraEye({ x, y, z, yaw, pitch, height }: Player, bob: number, forwardOffset = 0): Vec3 {
   const lookDown = Math.max(0, Math.min(1, (pitch - 0.72) / 0.77))
-  const lean = 0.14 * lookDown * lookDown * (3 - 2 * lookDown)
+  const lean = (0.14 + forwardOffset) * lookDown * lookDown * (3 - 2 * lookDown)
   return [x + Math.sin(yaw) * lean, y + height - 0.12 + bob, z - Math.cos(yaw) * lean]
 }
 
@@ -115,24 +120,6 @@ function makeScene(): SceneAsset {
     Name: { value: 'Brother first-person body' },
     Transform: brotherBodyTransform(startPlayer()),
   } }
-  for (const joint of animatedJoints) {
-    entities[brotherJointKey(joint)] = { components: {
-      ChildOf: { parent: brotherBodyKey },
-      Transform: { pos: brotherJoints[joint] },
-    } }
-  }
-  for (const [part, meshGuid] of Object.entries(brotherMeshes)) {
-    const joint = animatedJoints.find(key => key === part)
-    const [x, y, z] = joint ? brotherJoints[joint] : [0, 0, 0]
-    entities[`brother-${part}`] = { components: {
-      Name: { value: `Brother ${part}` },
-      ChildOf: { parent: joint ? brotherJointKey(joint) : brotherBodyKey },
-      Transform: { pos: [-x, -y, -z] },
-      MeshFilter: { assetHandle: meshGuid },
-      MeshRenderer: { materials: [] },
-      ShadowParticipation: { cast: true, receive: true },
-    } }
-  }
   for (const [part, meshGuid] of Object.entries(brotherHeadMeshes)) {
     entities[`brother-${part}-shadow`] = { components: {
       Name: { value: `Brother ${part} shadow` },
@@ -143,10 +130,14 @@ function makeScene(): SceneAsset {
       ShadowParticipation: { cast: true, receive: false },
     } }
   }
+  entities[collarKey] = { components: {
+    ...box({ id: collarKey, center: [0, 0.364, 0.006], size: [0.228, 0.028, 0.158], surface: 'trim' }, collarKey).components,
+    ChildOf: { parent: brotherBodyKey },
+  } }
   entities.camera = { components: {
     Name: { value: 'First-person camera' },
     Transform: { pos: [spawn.x, standingHeight - 0.12, spawn.z] },
-    Camera: { ...perspective({ fov: Math.PI / 2.7, aspect: 16 / 9, far: 32 }), antialias: ANTIALIAS_FXAA, clearColor: [0.015, 0.022, 0.03, 1] },
+    Camera: { ...perspective({ fov: Math.PI / 2.7, aspect: 16 / 9, near: 0.04, far: 32 }), antialias: ANTIALIAS_FXAA, clearColor: [0.015, 0.022, 0.03, 1] },
   } }
   entities.fill = { components: {
     Name: { value: 'Side overhead light' },
@@ -177,7 +168,7 @@ function makeScene(): SceneAsset {
   return { kind: 'scene', entities }
 }
 
-export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
+export const firstPerson: Plugin.Object<{ readonly scene: string, readonly brotherScene: string, readonly clips: Record<BrotherClip, string> }> = {
   name: 'voxel-horror/graybox',
   inject: ['assets', 'world', 'gameHost'],
   async apply(ctx, config) {
@@ -193,8 +184,52 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
       const linkEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, houseEntrance.id)).unwrap()
       const frontEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, frontDoor.id)).unwrap()
       const brotherBody = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, brotherBodyKey)).unwrap()
-      const joints = animatedJoints.map(joint =>
-        worldResolveSceneEntity(world, root, sceneEntity(sceneKey, brotherJointKey(joint))).unwrap())
+      const modelScene = (await assets.load(assets.parseGuid(config.brotherScene), 'scene')).unwrap()
+      yield () => assets.release(modelScene).unwrap()
+      const modelRoot = assets.instantiate(modelScene, world, brotherBody).unwrap()
+      yield () => worldDespawnScene(world, modelRoot).unwrap()
+      const modelNodes = [...world.iterDescendants(modelRoot)]
+      const named = new Map(modelNodes.flatMap(entity => {
+        const name = world.get(entity, Name)
+        return name.ok ? [[name.value.value, entity] as const] : []
+      }))
+      const joints = jointNames.map(name => {
+        const joint = named.get(name)
+        if (joint === undefined) throw new Error('Brother rig is missing ' + name)
+        return joint
+      })
+      const idleLegs = joints.slice(8).map(entity => ({
+        entity, quat: Array.from(world.get(entity, Transform).unwrap().quat),
+      }))
+      for (const entity of modelNodes) {
+        if (!world.get(entity, Skin).ok) continue
+        const name = world.get(entity, Name).unwrap().value
+        if (name === 'Face' || name === 'Head' || name === 'Hair') {
+          world.removeComponent(entity, MeshRenderer).unwrap()
+          world.removeComponent(entity, Skin).unwrap()
+          continue
+        }
+        world.set(entity, Skin, { joints }).unwrap()
+      }
+      for (const part of Object.keys(brotherHeadMeshes)) {
+        const shadow = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, 'brother-' + part + '-shadow')).unwrap()
+        world.set(shadow, ChildOf, { parent: joints[3]! }).unwrap()
+        world.set(shadow, Transform, { pos: [0, -1.29, 0] }).unwrap()
+      }
+      const collar = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, collarKey)).unwrap()
+      world.set(collar, ChildOf, { parent: joints[2]! }).unwrap()
+      const clipHandles = []
+      for (const name of clipNames) {
+        const handle = (await assets.load(assets.parseGuid(config.clips[name]), 'animation-clip')).unwrap()
+        yield () => assets.release(handle).unwrap()
+        clipHandles.push(handle)
+      }
+      world.addComponent(brotherBody, { component: AnimationPlayer, data: {
+        clips: clipHandles, times: clipNames.map(() => 0), speeds: clipNames.map(() => 0),
+        weights: clipNames.map(name => Number(name === 'Idle')), looping: false,
+      } }).unwrap()
+      yield () => world.removeComponent(brotherBody, AnimationPlayer).unwrap()
+      bindAnimationTargets(world, brotherBody, joints.filter(joint => world.get(joint, AnimationTargetId).ok)).unwrap()
       gameHost.setPointerLockAllowed?.(true)
       yield () => gameHost.setPointerLockAllowed?.(false)
 
@@ -204,17 +239,17 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
       let editingKeys = false
       let wasPointerLocked = false
       let stridePhase = 0
-      let strideWeight = 0
-      let runningWeight = 0
       let landingTime = Infinity
+      let bodyClip: BrotherAction = 'Idle'
+      let bodyClipTime = 0
       let cameraBob = 0
+      let runFraming = 0
+      let crawlFraming = 0
+      let lastCrawl: { name: 'Crawl_Loop' | 'Pipe_Crawl_Loop', time: number } | undefined
       // Frozen the instant the take starts; the whole sequence reads it.
       let scareSetup: ScareSetup | null = null
       let scareFrom: Look | null = null
       let lastScarePost = ''
-      let lastScream = false
-      const airAngles = [-0.28, 0.15, -1.13, -0.92]
-      const previousAngles = [0, 0, 0, 0]
       const port = gameHost.port
       let inputActive = !port
       let hint = houseInteraction(player)
@@ -244,11 +279,24 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
         title: 'First-person player',
         read: () => {
           const body = world.get(brotherBody, Transform).unwrap()
-          const cameraPos = world.get(camera, Transform).unwrap().pos
+          const cameraTransform = world.get(camera, Transform).unwrap()
+          const cameraPos = cameraTransform.pos
+          const dx = cameraPos[0] - player.x
+          const dz = cameraPos[2] - player.z
           return {
             ...player, lookSensitivity, bodyY: body.pos[1], bodyHeightScale: body.scale[1],
             keyBindings: Object.fromEntries(actions.map(action => [action, [...keyBindings[action]]])),
-            bodyJointAngles: [...previousAngles], cameraBob, cameraPos: Array.from(cameraPos),
+            bodyClip, bodyClipTime, bodyPos: Array.from(body.pos),
+            bodyJointRotations: joints.map(joint => Array.from(world.get(joint, Transform).unwrap().quat)),
+            cameraBob, cameraPos: Array.from(cameraPos),
+            cameraQuat: Array.from(cameraTransform.quat), bodyQuat: Array.from(body.quat),
+            cameraPlayerLocal: [dx * Math.cos(player.yaw) + dz * Math.sin(player.yaw),
+              cameraPos[1] - player.y, dx * Math.sin(player.yaw) - dz * Math.cos(player.yaw)],
+            neckAndChest: [joints[3]!, joints[2]!].map(entity => {
+              const joint = world.get(entity, Transform).unwrap()
+              return { pos: Array.from(joint.pos), quat: Array.from(joint.quat), world: Array.from(readPresentationWorldMatrix(world, entity) ?? []) }
+            }),
+            runFraming, crawlFraming,
           }
         },
       })
@@ -257,7 +305,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
       world.addSystem(Update, {
         name: system,
         after: [FRAME_START_SCAN_SYSTEM_NAME],
-        before: [PROPAGATE_TRANSFORMS_SYSTEM],
+        before: [ADVANCE_ANIMATION_PLAYER_SYSTEM, PROPAGATE_TRANSFORMS_SYSTEM],
         queries: [],
         fn: () => {
           if (!inputActive || editingKeys) return
@@ -268,6 +316,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
           const held = (action: Action) => keyBindings[action].some(code => keyboard.downCode(code))
           const pressed = (action: Action) => keyBindings[action].some(code => keyboard.justPressedCode(code))
           const sprint = held('sprint')
+          const restarting = pressed('restart')
           const next = updatePlayer(player, {
             side: Number(held('right')) - Number(held('left')),
             forward: Number(held('forward')) - Number(held('backward')),
@@ -277,7 +326,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
             crouch: held('crouch'),
             interact: pressed('interact'),
             jump: pressed('jump'),
-            restart: pressed('restart'),
+            restart: restarting,
           }, elapsed, lookSensitivity)
           if (next.doorOpen !== player.doorOpen) {
             world.set(doorEntity, Transform, { pos: [door.center[0], door.center[1] + (next.doorOpen ? 2.2 : 0), door.center[2]] }).unwrap()
@@ -296,7 +345,6 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
             scareSetup = makeScareSetup(cameraEye(next, 0))
             scareFrom = next.scareFrom ?? { yaw: next.yaw, pitch: next.pitch }
             lastScarePost = ''
-            lastScream = false
           }
           if (next.housePhase !== 'explore' && scareSetup) {
             const time = next.scareTime
@@ -313,10 +361,6 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
               quat: [0, Math.sin(swing / 2), 0, Math.cos(swing / 2)],
             }).unwrap()
             const overlay = scareOverlay(scareSetup, time)
-            if (overlay.scream !== lastScream) {
-              lastScream = overlay.scream
-              port?.postMessage({ channel: scareChannel, scream: overlay.scream })
-            }
             const serialised = JSON.stringify({ channel: scareChannel, overlay })
             if (serialised !== lastScarePost) {
               lastScarePost = serialised
@@ -326,7 +370,6 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
             scareSetup = null
             scareFrom = null
             lastScarePost = ''
-            lastScream = false
             // Put the leaf back on the jamb for the next attempt.
             world.set(frontEntity, Transform, {
               pos: [frontDoor.center[0], frontDoor.center[1], frontDoor.center[2]],
@@ -336,63 +379,97 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
           }
           const bodyMoved = next.x !== player.x || next.y !== player.y || next.z !== player.z ||
             next.height !== player.height || next.yaw !== player.yaw
-          if (bodyMoved) world.set(brotherBody, Transform, brotherBodyTransform(next)).unwrap()
           const dt = Math.max(0, Math.min(0.05, elapsed))
           const distance = Math.hypot(next.x - player.x, next.z - player.z)
           const airborne = !next.grounded
-          const stepping = !airborne && distance > 0.0001 && !player.traversal
+          const stepping = !airborne && distance > 0.0001 && !player.traversal && !restarting
           const running = stepping && sprint && next.crouchProgress === 0
-          const blend = 1 - Math.exp(-dt * 15)
-          strideWeight += (Number(stepping) - strideWeight) * blend
-          runningWeight += (Number(running) - runningWeight) * blend
-          if (stepping) stridePhase = (stridePhase + distance * (running ? 4 : 5)) % (2 * Math.PI)
-          if (!player.grounded && !airborne && !player.traversal) landingTime = 0
+          if (restarting) landingTime = Infinity
+          else if (!player.grounded && !airborne && !player.traversal) landingTime = 0
           else landingTime += dt
-          const landingPhase = Math.min(1, landingTime / 0.22)
-          const landingWeight = Math.sin(Math.PI * landingPhase) ** 2
-          const poseRecovery = Math.min(1, landingPhase * 2)
-          const poseBlend = poseRecovery * poseRecovery * (3 - 2 * poseRecovery)
 
-          const swing = Math.sin(stridePhase) * strideWeight
-          const crouch = next.crouchProgress
-          const legSwing = swing * (0.35 + 0.22 * runningWeight) * (1 - 0.65 * crouch)
-          const armSwing = swing * (0.28 + 0.62 * runningWeight) * (1 - crouch)
-          const forwardReach = 0.67 * runningWeight + landingWeight * 0.55
-          const angles = airborne
-            ? [...airAngles]
-            : [
-                legSwing - 0.26 * crouch,
-                -legSwing - 0.34 * crouch,
-                -armSwing - forwardReach - 0.38 * crouch,
-                armSwing - forwardReach - 1.15 * crouch,
-              ].map((angle, index) => {
-                const airAngle = airAngles[index]!
-                return airAngle + (angle - airAngle) * poseBlend
-              })
+          let clip: BrotherAction
+          let phase: number | undefined
           if (next.traversal) {
             const { kind, progress } = next.traversal
-            const reach = Math.sin(Math.PI * progress)
             if (kind === 'vault') {
-              angles[0] = -0.95 * reach
-              angles[1] = -0.48 * reach
-              angles[2] = -1.85 * reach
-              angles[3] = -0.55 * reach
+              clip = 'Vault_Low'
+              phase = progress
+            } else if (progress < mantleReachEnd) {
+              clip = 'Climb_Start'
+              phase = progress / mantleReachEnd
             } else {
-              angles[0] = -0.82 * reach
-              angles[1] = -0.49 * reach
-              angles[2] = -1.95 * reach
-              angles[3] = -2.08 * reach
+              clip = 'Climb_End'
+              phase = (progress - mantleReachEnd) / (1 - mantleReachEnd)
             }
+          } else if (airborne) {
+            clip = 'Jump'
+          } else if (landingTime < brotherClips.Land.duration) {
+            clip = 'Land'
+            phase = landingTime / brotherClips.Land.duration
+          } else if (next.crouchProgress > 0) {
+            clip = (stepping && next.crouchProgress > 0.9 && crawlAnimationAt(next)) || 'Crouch'
+            if (clip === 'Crouch' && stepping && next.crouchProgress > 0.9) clip = 'Crouch_Walk'
+            if (clip === 'Crouch') phase = next.crouchProgress
+          } else {
+            clip = running ? 'Run' : stepping ? 'Walk' : 'Idle'
           }
-          joints.forEach((entity, index) => {
-            const angle = angles[index] ?? 0
-            if (Math.abs(angle - (previousAngles[index] ?? 0)) < 0.0001) return
-            world.set(entity, Transform, { quat: [Math.sin(angle / 2), 0, 0, Math.cos(angle / 2)] }).unwrap()
-            previousAngles[index] = angle
-          })
+          const walkingCrouched = clip === 'Crouch_Walk'
+          const crawling = clip === 'Crawl_Loop' || clip === 'Pipe_Crawl_Loop'
+          const blend = (weight: number, active: boolean) => restarting ? 0 :
+            Math.max(0, Math.min(1, weight + (active ? 1 : -1) * dt / 0.20))
+          const previousRunFraming = runFraming
+          const previousCrawlFraming = crawlFraming
+          runFraming = blend(runFraming, clip === 'Run')
+          crawlFraming = blend(crawlFraming, crawling)
+          const framingChanged = runFraming !== previousRunFraming || crawlFraming !== previousCrawlFraming
+          const lookDown = Math.max(0, Math.min(1, (next.pitch - 0.72) / 0.77))
+          const lookBlend = lookDown * lookDown * (3 - 2 * lookDown)
+          const setback = (0.17 * runFraming + 0.36 * crawlFraming) * lookBlend
+          if (bodyMoved || framingChanged || next.pitch !== player.pitch) {
+            world.set(brotherBody, Transform, brotherBodyTransform(next, setback)).unwrap()
+          }
+          const duration = brotherClips[clip === 'Crouch_Walk' ? 'Walk' : clip].duration
+          const changed = restarting || clip !== bodyClip
+          if (changed && clip === 'Idle') {
+            // Idle has no leg channels, so restore their imported rest rotation.
+            for (const { entity, quat } of idleLegs) world.set(entity, Transform, { quat }).unwrap()
+          }
+          if (phase !== undefined) bodyClipTime = phase * duration
+          else if (changed) bodyClipTime = 0
+          else if (clip === 'Jump') bodyClipTime = Math.min(duration * 0.94, bodyClipTime + dt)
+          else bodyClipTime = (bodyClipTime + dt * (walkingCrouched ? 0.72 : 1)) % duration
+          bodyClip = clip
+          if (clip === 'Crawl_Loop' || clip === 'Pipe_Crawl_Loop') {
+            lastCrawl = { name: clip, time: bodyClipTime }
+          } else if (crawlFraming === 0) {
+            lastCrawl = undefined
+          }
+          const outgoingCrawl = crawling ? undefined : lastCrawl
+          // Keep the crouch pose dominant while Walk supplies alternating knee and hip motion.
+          world.set(brotherBody, AnimationPlayer, {
+            times: clipNames.map(name => {
+              if (outgoingCrawl && name === outgoingCrawl.name) return outgoingCrawl.time
+              if (crawling && name === 'Crouch') return brotherClips.Crouch.duration
+              if (!walkingCrouched) return name === clip ? bodyClipTime : 0
+              if (name === 'Crouch') return brotherClips.Crouch.duration
+              return name === 'Walk' ? bodyClipTime : 0
+            }),
+            weights: clipNames.map(name => {
+              if (crawling) return name === clip ? crawlFraming : name === 'Crouch' ? 1 - crawlFraming : 0
+              if (outgoingCrawl && name === outgoingCrawl.name) return crawlFraming
+              const weight = walkingCrouched
+                ? name === 'Crouch' ? 0.70 : name === 'Walk' ? 0.30 : 0
+                : Number(name === clip)
+              return weight * (outgoingCrawl ? 1 - crawlFraming : 1)
+            }),
+          }).unwrap()
 
-          const bob = airborne ? 0 : Math.abs(swing) * (0.008 + 0.022 * runningWeight) * (1 - crouch)
-            - landingWeight * 0.025
+          if (stepping) stridePhase = (stridePhase + distance * (running ? 4 : 5)) % (2 * Math.PI)
+          const landingWeight = Math.sin(Math.PI * Math.min(1, landingTime / 0.22)) ** 2
+          const bob = airborne || next.traversal ? 0 :
+            (stepping ? Math.abs(Math.sin(stridePhase)) * (running ? 0.008 + 0.010 * runFraming : 0.008) * (1 - next.crouchProgress) : 0)
+              - landingWeight * 0.025
           if (scareSetup && next.housePhase !== 'explore') {
             // The take owns the camera: no bob, no player look, just the scripted
             // frame with the impact shake folded in.
@@ -403,9 +480,9 @@ export const firstPerson: Plugin.Object<{ readonly scene: string }> = {
               pos: frame.eye,
               quat: [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1],
             }).unwrap()
-          } else if (bodyMoved || next.pitch !== player.pitch || Math.abs(bob - cameraBob) > 0.0001) {
+          } else if (bodyMoved || framingChanged || next.pitch !== player.pitch || Math.abs(bob - cameraBob) > 0.0001) {
             cameraBob = bob
-            const eye = cameraEye(next, cameraBob)
+            const eye = cameraEye(next, cameraBob, 0.08 * Math.max(runFraming, crawlFraming))
             const focus: Vec3 = [
               eye[0] + Math.cos(next.pitch) * Math.sin(next.yaw),
               eye[1] - Math.sin(next.pitch),
@@ -436,7 +513,7 @@ export default definePack({
     if (!cube.ok) return cube
     const floorColors = Object.fromEntries(testFloorTints.map((tint, index) => [`practice-floor-${index}`, tint]))
     const whiteboxColors = Object.fromEntries(Object.entries(houseSurfaces).map(([surface, tint]) => [`house-${surface}`, tint]))
-    const geometry = Object.entries({ ...surfaces, ...floorColors, ...whiteboxColors }).flatMap(([surface, color]) => [
+    const geometry = Object.entries({ ...surfaces, ...floorColors, ...whiteboxColors, [collarKey]: [0.095, 0.083, 0.075, 1] }).flatMap(([surface, color]) => [
       [`material/${surface}`, Materials.standard({
         surfaceModule: 'voxel_horror::graybox_surface',
         parameters: [{ name: 'tint', type: 'color' }],
@@ -461,7 +538,11 @@ export default definePack({
       'plugin/engine': {
         kind: 'plugin',
         module: { specifier: './graybox.pack.ts', export: 'firstPerson' },
-        config: { scene: { $asset: guidText(sceneKey) } },
+        config: {
+          scene: { $asset: guidText(sceneKey) },
+          brotherScene: { $asset: brotherScene },
+          clips: Object.fromEntries(clipNames.map(name => [name, { $asset: brotherClips[name].guid }])),
+        },
       },
     })
   },
