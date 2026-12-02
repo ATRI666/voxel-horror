@@ -1,4 +1,5 @@
-import { frontDoor, houseBlocks, houseEntrance, lowerFloor, sisterDoor, stairHeight } from './house-blockout.ts'
+import { frontDoor, houseBlocks, houseEntrance, lowerFloor, openingObstacles, sisterDoor, stairHeight } from './house-blockout.ts'
+import { advanceOpening, advanceTutorial, bedroomDoor, cutsPlayerControl, doorReleased, openingPlayerReady, openingSpawn, reminderLookTarget, startOpening, tutorialMantle, type Opening } from './opening.ts'
 import { scarePhaseAt, scareTriggerDistance, type Look } from './scare.ts'
 
 export type Vec3 = readonly [number, number, number]
@@ -73,15 +74,16 @@ export const blocks: readonly Block[] = [
   ...practiceTraversalBlocks,
   ...houseBlocks,
 ]
-const traversalBlocks = blocks.filter(block => block.surface === 'vault' || block.surface === 'climb')
+const traversalBlocks = [...blocks, ...openingObstacles].filter(block => block.surface === 'vault' || block.surface === 'climb')
 const supportBlocks = blocks.filter(block => ['floor', 'vault', 'climb', 'furniture', 'fixture'].includes(block.surface))
+const ruinSupportBlocks = [...supportBlocks, ...openingObstacles]
 export type HousePhase = 'explore' | 'scare' | 'blackout' | 'complete'
 
 export type Player = {
   x: number, y: number, z: number, verticalSpeed: number, airSpeedX: number, airSpeedZ: number,
   yaw: number, pitch: number, height: number, crouchProgress: number, doorOpen: boolean,
   grounded: boolean, steppedOff: boolean, traversal: Traversal | null,
-  jumpBuffer: number,
+  jumpBuffer: number, opening?: Opening,
   houseLinkOpen: boolean, housePhase: HousePhase, scareTime: number,
   /** Where the camera pointed the instant the take grabbed it. */
   scareFrom: Look | null,
@@ -93,6 +95,7 @@ export const startPlayer = (): Player => ({
   jumpBuffer: 0,
   houseLinkOpen: false, housePhase: 'explore', scareTime: 0, scareFrom: null,
 })
+export const startGamePlayer = (): Player => ({ ...startPlayer(), ...openingSpawn, opening: startOpening() })
 export type Controls = {
   side: number, forward: number, lookX: number, lookY: number,
   sprint: boolean, crouch: boolean, interact: boolean, jump: boolean, restart?: boolean,
@@ -112,6 +115,9 @@ function blocked(x: number, y: number, z: number, height: number, player: Player
     (!player.doorOpen && overlaps(door, x, y, z, height, toX, toZ)) ||
     (!player.houseLinkOpen && overlaps(houseEntrance, x, y, z, height, toX, toZ)) ||
     (player.housePhase === 'explore' && overlaps(frontDoor, x, y, z, height, toX, toZ)) ||
+    (player.opening !== undefined && (doorReleased(player.opening)
+      ? openingObstacles.some(block => overlaps(block, x, y, z, height, toX, toZ))
+      : overlaps(bedroomDoor, x, y, z, height, toX, toZ))) ||
     overlaps(sisterDoor, x, y, z, height, toX, toZ)
 }
 
@@ -124,11 +130,11 @@ export function crawlAnimationAt(player: Player) {
   return passage.id === 'crawl-ceiling' ? 'Pipe_Crawl_Loop' : 'Crawl_Loop'
 }
 
-function groundBelow(x: number, y: number, z: number) {
+function groundBelow(x: number, y: number, z: number, wreckage: boolean) {
   let ground = z < 5 ? 0 : lowerFloor
   const stair = stairHeight(x, z)
   if (stair !== undefined && stair <= y + 1e-7) ground = Math.max(ground, stair)
-  for (const { center: [cx, cy, cz], size: [width, height, length] } of supportBlocks) {
+  for (const { center: [cx, cy, cz], size: [width, height, length] } of (wreckage ? ruinSupportBlocks : supportBlocks)) {
     const top = Math.round((cy + height / 2) * 1e8) / 1e8
     const dx = Math.max(0, Math.abs(x - cx) - width / 2)
     const dz = Math.max(0, Math.abs(z - cz) - length / 2)
@@ -141,12 +147,13 @@ function aboveStairs(y: number, surface: number | undefined) {
   return surface === undefined || y >= surface - 1e-7
 }
 
-function startTraversal(player: Player): Traversal | null {
+function startTraversal(player: Player, only?: string): Traversal | null {
   const base = player.y
   const forward = { x: Math.sin(player.yaw), z: -Math.cos(player.yaw) }
   let nearest = 0.82
   let target: Traversal | null = null
   for (const obstacle of traversalBlocks) {
+    if (only ? obstacle.id !== only : obstacle.id === tutorialMantle && (!player.opening || player.opening.phase !== 'explore')) continue
     const kind: TraversalKind = obstacle.surface === 'vault' ? 'vault' : 'climb'
     const top = obstacle.center[1] + obstacle.size[1] / 2
     if (Math.abs(obstacle.center[1] - obstacle.size[1] / 2 - base) > 1e-7) continue
@@ -243,7 +250,7 @@ const grabCamera = (player: Player): Player => ({
 export function updatePlayer(previous: Player, input: Controls, elapsed: number, sensitivity = defaultLookSensitivity): Player {
   const delta = Math.max(0, Math.min(elapsed, 0.05))
   if (previous.housePhase !== 'explore') {
-    if (previous.housePhase === 'complete' && input.restart) return startPlayer()
+    if (previous.housePhase === 'complete' && input.restart) return previous.opening ? startGamePlayer() : startPlayer()
     if (previous.housePhase === 'complete') return previous
     const scareTime = previous.scareTime + delta
     return { ...previous, scareTime, housePhase: scarePhaseAt(scareTime) }
@@ -256,13 +263,49 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
     yaw: (previous.yaw + lookX) % (2 * Math.PI),
     pitch: Math.max(-1.45, Math.min(maxLookDown, previous.pitch + lookY)),
   }
+  if (previous.opening) {
+    const current = previous.opening
+    player.opening = advanceOpening(current, player, input, delta)
+    if (current.phase === 'wake' || current.phase === 'rise') {
+      player.yaw = openingSpawn.yaw + Math.max(-0.55, Math.min(0.55, player.yaw - openingSpawn.yaw))
+      player.pitch = Math.max(-0.5, Math.min(0.33, player.pitch))
+    }
+    const target = reminderLookTarget(player.opening, player)
+    if (target && lookX === 0 && lookY === 0) {
+      const dx = target[0] - player.x
+      const dz = target[2] - player.z
+      const distance = Math.hypot(dx, dz)
+      // Ease off when the actor passes close to the camera to avoid a sudden turn.
+      const tracking = Math.max(0, Math.min(1, (distance - 0.35) / 0.45))
+      const yaw = Math.atan2(dx, -dz)
+      const pitch = Math.atan2(player.y + player.height - 0.12 - target[1], distance)
+      const blend = (1 - Math.exp(-delta * 5)) * tracking
+      player.yaw += Math.atan2(Math.sin(yaw - player.yaw), Math.cos(yaw - player.yaw)) * blend
+      player.pitch += (pitch - player.pitch) * blend
+    }
+    if (current.phase === 'rise' && player.opening.phase === 'chores') return openingPlayerReady(player)
+    if (cutsPlayerControl(current) || cutsPlayerControl(player.opening)) return player
+  }
   if (input.interact && canOpenDoor(player)) player.doorOpen = true
   if (input.interact) {
     const interaction = houseInteraction(player)
     if (interaction === 'link') player.houseLinkOpen = true
     if (interaction === 'finish') return grabCamera(player)
   }
-  if (player.traversal) return advanceTraversal(player, player.traversal, delta)
+  if (player.traversal) {
+    const moving = advanceTraversal(player, player.traversal, delta)
+    if (player.opening) moving.opening = advanceTutorial(player.opening, previous, moving, input)
+    return moving
+  }
+  if (player.grounded && input.interact && player.opening &&
+      (player.opening.phase === 'explore' || (player.opening.phase === 'tutorial' && player.opening.tip === 4))) {
+    const traversal = startTraversal(player, tutorialMantle)
+    if (traversal) {
+      const climbing = advanceTraversal(player, traversal, delta)
+      climbing.opening = advanceTutorial(player.opening, previous, climbing, input)
+      return climbing
+    }
+  }
   const shouldCrouch = input.crouch || (player.crouchProgress > 0 &&
     blocked(player.x, player.y, player.z, standingHeight, player))
   const crouchStep = delta / crouchTransitionSeconds
@@ -318,7 +361,7 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
     player.y = stepY
   }
 
-  const ground = groundBelow(player.x, player.y, player.z)
+  const ground = groundBelow(player.x, player.y, player.z, Boolean(player.opening && doorReleased(player.opening)))
   if (grounded && !takingOff && delta > 0 && player.y > ground) {
     // Keep the actual step velocity when support ends at a platform edge.
     player.airSpeedX = (player.x - previous.x) / delta
@@ -342,6 +385,7 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
   }
   // Walking up to the door is enough: the take locks the camera on its own.
   if (nearFrontDoor(player)) return grabCamera(player)
+  if (player.opening) player.opening = advanceTutorial(player.opening, previous, player, input)
   return player
 }
 

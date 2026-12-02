@@ -1,0 +1,178 @@
+import { chores, openingChannel, type openingView } from '../../src/opening.ts'
+import type { Action } from '../../src/key-bindings.ts'
+
+type View = ReturnType<typeof openingView>
+
+export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, crosshair: HTMLElement,
+  port: MessagePort | undefined, labels: (action: Action) => string, audioContext: () => AudioContext | undefined) {
+  const layer = document.createElement('div')
+  layer.style.cssText = 'position:absolute;inset:0;pointer-events:none'
+  const fade = document.createElement('div')
+  fade.style.cssText = 'position:absolute;inset:0;background:#000;opacity:1'
+  const objective = document.createElement('div')
+  objective.style.cssText = 'position:absolute;top:20px;left:20px;max-width:49%;padding:10px 14px;background:#1d1919e0;border-left:2px solid #e5b78a;white-space:pre-line'
+  const subtitle = document.createElement('div')
+  subtitle.style.cssText = 'position:absolute;bottom:15%;left:50%;transform:translateX(-50%);width:max-content;max-width:84%;text-align:center;padding:7px 13px;background:#151211e8;border-radius:4px;font-size:clamp(15px,2vw,21px)'
+  subtitle.setAttribute('aria-live', 'polite')
+  const action = document.createElement('div')
+  action.style.cssText = 'position:absolute;top:58%;left:50%;transform:translateX(-50%);max-width:86%;width:max-content;padding:6px 10px;background:#171719df;border-radius:4px'
+  const toast = document.createElement('div')
+  toast.style.cssText = 'position:absolute;top:30%;left:50%;transform:translateX(-50%);width:max-content;max-width:86%;padding:6px 10px;background:#171719df;border-radius:4px'
+  for (const item of [objective, subtitle, action, toast]) item.hidden = true
+  layer.append(fade, objective, subtitle, action, toast)
+  parent.append(layer)
+  controls.hidden = true
+  crosshair.style.visibility = 'hidden'
+  let current: View | undefined
+  let active = false
+  let cue = ''
+  let voice = -1
+  let birdAt = 0
+  let ambience: { stop: () => void; mode: string } | undefined
+  const voices = window.speechSynthesis
+  function text(element: HTMLElement, content: string) {
+    element.textContent = content
+    element.hidden = !content
+  }
+  function render() {
+    if (!current) return
+    const { phase, completed, active: task, target, tip, line, notice } = current
+    const outdoors = phase === 'tutorial' || phase === 'explore'
+    fade.style.opacity = String(current.fade)
+    controls.hidden = !outdoors || phase === 'tutorial'
+    crosshair.style.visibility = ['wake', 'rise', 'reminder', 'reveal'].includes(phase) ? 'hidden' : ''
+    text(objective, phase === 'chores' ? ['准备出门', ...chores.map(({ name }, index) => `${completed & (1 << index) ? '✓' : '□'} ${name}`)].join('\n')
+      : phase === 'leave' ? '下楼寻找妹妹' : phase === 'tutorial' ? '探索废墟，寻找离开的道路' : '')
+    text(subtitle, line ? `妹妹　${line}` : '')
+    const hints = [`${['forward', 'left', 'backward', 'right'].map(key => labels(key as Action)).join('　')} 移动`,
+      `按住 ${labels('sprint')} 奔跑`, `按 ${labels('crouch')} 下蹲，穿过横梁`, `在地面木条附近按 ${labels('jump')} 跳过碎石`,
+      `靠近断墙，按 ${labels('interact')} 攀爬`]
+    text(action, task >= 0 ? `${chores[task]!.name}中…` : target === 'door' ? `按 ${labels('interact')} 打开房门`
+      : typeof target === 'number' ? `按 ${labels('interact')} ${chores[target]!.name}` : hints[tip] ?? '')
+    text(toast, notice < 0 ? '' : completed === 15 ? '准备工作完成' : chores[notice]?.done ?? '')
+  }
+
+  function noise(ctx: AudioContext, seconds: number, volume: number, cutoff: number, when = 0, loop = false) {
+    const source = ctx.createBufferSource()
+    const filter = ctx.createBiquadFilter()
+    const gain = ctx.createGain()
+    const buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate)
+    const samples = buffer.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+    filter.type = 'lowpass'
+    filter.frequency.value = cutoff
+    source.buffer = buffer
+    source.loop = loop
+    source.connect(filter).connect(gain).connect(ctx.destination)
+    const t = ctx.currentTime + when
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(volume, t + 0.045)
+    if (!loop) gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds)
+    source.start(t)
+    return () => {
+      const end = ctx.currentTime + 0.55
+      gain.gain.cancelScheduledValues(ctx.currentTime)
+      gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.12)
+      source.stop(end)
+    }
+  }
+  function chirp(ctx: AudioContext, time: number, pitch: number, volume: number) {
+    const bird = ctx.createOscillator()
+    const gain = ctx.createGain()
+    bird.frequency.setValueAtTime(pitch, time)
+    bird.frequency.linearRampToValueAtTime(pitch * 1.24, time + 0.09)
+    bird.frequency.linearRampToValueAtTime(pitch * 0.94, time + 0.17)
+    gain.gain.setValueAtTime(0, time)
+    gain.gain.linearRampToValueAtTime(volume, time + 0.035)
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.18)
+    bird.connect(gain).connect(ctx.destination)
+    bird.start(time)
+    bird.stop(time + 0.19)
+  }
+  function ambienceMode() {
+    if (!active || !current) return
+    const ctx = audioContext()
+    if (!ctx || ctx.state !== 'running') return
+    const ruin = ['reveal', 'tutorial', 'explore'].includes(current.phase)
+    const mode = ruin ? 'ruin' : 'morning'
+    if (ambience?.mode !== mode) {
+      ambience?.stop()
+      ambience = { mode, stop: noise(ctx, 2, ruin ? 0.18 : 0.035, ruin ? 180 : 340, 0, true) }
+    }
+    if (!ruin && ctx.currentTime > birdAt) {
+      const opened = (current.completed & 8) !== 0
+      const time = ctx.currentTime + 0.02
+      const pitch = 1850 + Math.random() * 500
+      for (const delay of [0, 0.21, 0.43]) chirp(ctx, time + delay, pitch + delay * 500, opened ? 0.028 : 0.014)
+      birdAt = time + (opened ? 2.1 : 4.6) + Math.random() * 1.8
+    }
+  }
+  function sound(name: string) {
+    const ctx = audioContext()
+    if (!active || !ctx || ctx.state !== 'running') return
+    if (name === 'knock') {
+      for (const delay of [0, 0.24]) noise(ctx, 0.13, 0.42, 235, delay)
+    } else if (name === 'steps' || name === 'steps-away' || name === 'approach') {
+      const count = name === 'approach' ? 2 : 7
+      for (let i = 0; i < count; i++) noise(ctx, 0.14, name === 'steps-away' ? 0.17 - i * 0.019 : 0.058 + i * 0.01, 260, i * 0.43)
+    } else if (name === 'water') {
+      noise(ctx, 0.16, 0.18, 400)
+      noise(ctx, 3.14, 0.19, 2400, 0.1)
+      noise(ctx, 0.15, 0.14, 400, 3.26)
+    } else if (name === 'reveal') {
+      noise(ctx, 1.6, 0.21, 220)
+      noise(ctx, 0.75, 0.11, 490, 0.9)
+    } else if (name === 'curtain' || name === 'cloth') noise(ctx, 1.05, 0.08, 1200)
+    else if (name === 'close') noise(ctx, 0.32, 0.16, 280)
+  }
+  function speak(line: string) {
+    if (!active || !voices || !line) return
+    voices.cancel()
+    const choices = voices.getVoices()
+    const chosen = choices.find(item => /yaoyao|晓晓|xiaoxiao|huihui/i.test(item.name) && /^zh/i.test(item.lang))
+      ?? choices.find(item => /^zh/i.test(item.lang))
+    if (!chosen) return
+    const speech = new SpeechSynthesisUtterance(line)
+    speech.lang = chosen.lang
+    speech.voice = chosen
+    speech.pitch = 1.16
+    speech.rate = 1.14
+    speech.volume = 0.75
+    voices.speak(speech)
+  }
+  const listener = ({ data }: MessageEvent) => {
+    if (data?.channel !== openingChannel) return
+    current = data.view as View
+    active = true
+    if (cue !== current.cue) sound(current.cue)
+    cue = current.cue
+    if (voice !== current.voice && current.voice >= 0) speak(current.line)
+    voice = current.voice
+    render()
+    ambienceMode()
+  }
+  const pause = () => {
+    active = false
+    voices?.cancel()
+    ambience?.stop()
+    ambience = undefined
+  }
+  const pauseKey = (event: KeyboardEvent) => { if (event.code === 'Escape') pause() }
+  const pointerDown = (event: PointerEvent) => {
+    if (event.target instanceof HTMLButtonElement && event.target.textContent === '暂停游戏') pause()
+  }
+  const timer = window.setInterval(ambienceMode, 350)
+  port?.addEventListener('message', listener)
+  window.addEventListener('keydown', pauseKey)
+  window.addEventListener('pointerdown', pointerDown)
+  window.addEventListener('blur', pause)
+  return { render, dispose() {
+    pause()
+    window.clearInterval(timer)
+    port?.removeEventListener('message', listener)
+    window.removeEventListener('keydown', pauseKey)
+    window.removeEventListener('pointerdown', pointerDown)
+    window.removeEventListener('blur', pause)
+    layer.remove()
+  } }
+}

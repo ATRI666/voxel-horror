@@ -11,8 +11,10 @@ import type { Plugin } from '@forgeax/engine/plugin'
 import { ANTIALIAS_FXAA, Camera, DirectionalLight, DirectionalShadowFilterValue, Materials, MeshFilter, MeshRenderer, perspective, PointLight, ShadowParticipation } from '@forgeax/engine/render'
 import { ChildOf, Name, PROPAGATE_TRANSFORMS_SYSTEM, readPresentationWorldMatrix, sceneEntity, Transform, worldDespawnScene, worldResolveSceneEntity } from '@forgeax/engine/scene'
 import { ok, RenderQueue, type SceneAsset, type SceneEntity } from '@forgeax/engine/types'
-import { blocks, crawlAnimationAt, defaultLookSensitivity, door, houseInteraction, lookSettingsChannel, mantleReachEnd, maxLookSensitivity, minLookSensitivity, spawn, standingHeight, startPlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
-import { frontDoor, houseChannel, houseDecor, houseEntrance, houseLights, sisterDoor } from '../src/house-blockout.ts'
+import { blocks, crawlAnimationAt, defaultLookSensitivity, door, houseInteraction, lookSettingsChannel, mantleReachEnd, maxLookSensitivity, minLookSensitivity, standingHeight, startGamePlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
+import { frontDoor, houseChannel, houseDecor, houseEntrance, houseLights, openingObstacles, sisterDoor } from '../src/house-blockout.ts'
+import { bedroomDoor, cutsPlayerControl, openingCamera, openingChannel, openingSpawn, openingView } from '../src/opening.ts'
+import { openingScene, sisterActor, sisterSceneGuid } from './opening/opening-scene.ts'
 import { doorSwingAt, makeScareSetup, scareCamera, scareChannel, scareDoor, scareOverlay, type Look, type ScareSetup } from '../src/scare.ts'
 
 const packageId = definePackageId('682eec1a-8b2d-4c1e-9a15-ebecc2c9f358')
@@ -113,12 +115,13 @@ function cameraEye({ x, y, z, yaw, pitch, height }: Player, bob: number, forward
 
 function makeScene(): SceneAsset {
   const entities: Record<string, SceneEntity> = Object.fromEntries(
-    [...blocks, door, houseEntrance, sisterDoor, frontDoor, ...houseDecor].map(block => [block.id, box(block)]),
+    [...blocks, door, houseEntrance, sisterDoor, frontDoor, bedroomDoor, ...houseDecor, ...openingObstacles].map(block => [block.id, box(block)]),
   )
   for (const [id, pos, color, intensity] of houseLights) entities[id] = lamp(id, pos, color, intensity)
+  entities[sisterActor] = { components: { Name: { value: 'Sister' }, Transform: { pos: [0, -50, 0] } } }
   entities[brotherBodyKey] = { components: {
     Name: { value: 'Brother first-person body' },
-    Transform: brotherBodyTransform(startPlayer()),
+    Transform: { ...brotherBodyTransform(startGamePlayer()), pos: [0, -50, 0] },
   } }
   for (const [part, meshGuid] of Object.entries(brotherHeadMeshes)) {
     entities[`brother-${part}-shadow`] = { components: {
@@ -136,7 +139,7 @@ function makeScene(): SceneAsset {
   } }
   entities.camera = { components: {
     Name: { value: 'First-person camera' },
-    Transform: { pos: [spawn.x, standingHeight - 0.12, spawn.z] },
+    Transform: { pos: [openingSpawn.x, 0.77, openingSpawn.z], quat: Array.from(quat.fromLookAt(quat.create(), [0, 0, 0], [Math.cos(openingSpawn.pitch), -Math.sin(openingSpawn.pitch), 0], [0, 1, 0])) },
     Camera: { ...perspective({ fov: Math.PI / 2.7, aspect: 16 / 9, near: 0.04, far: 32 }), antialias: ANTIALIAS_FXAA, clearColor: [0.015, 0.022, 0.03, 1] },
   } }
   entities.fill = { components: {
@@ -168,7 +171,7 @@ function makeScene(): SceneAsset {
   return { kind: 'scene', entities }
 }
 
-export const firstPerson: Plugin.Object<{ readonly scene: string, readonly brotherScene: string, readonly clips: Record<BrotherClip, string> }> = {
+export const firstPerson: Plugin.Object<{ readonly scene: string, readonly brotherScene: string, readonly sisterScene: string, readonly clips: Record<BrotherClip, string> }> = {
   name: 'voxel-horror/graybox',
   inject: ['assets', 'world', 'gameHost'],
   async apply(ctx, config) {
@@ -184,6 +187,12 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
       const linkEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, houseEntrance.id)).unwrap()
       const frontEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, frontDoor.id)).unwrap()
       const brotherBody = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, brotherBodyKey)).unwrap()
+      const resolve = (id: string) => worldResolveSceneEntity(world, root, sceneEntity(sceneKey, id)).unwrap()
+      const sisterAsset = (await assets.load(assets.parseGuid(config.sisterScene), 'scene')).unwrap()
+      yield () => assets.release(sisterAsset).unwrap()
+      const sisterRoot = assets.instantiate(sisterAsset, world, resolve(sisterActor)).unwrap()
+      yield () => worldDespawnScene(world, sisterRoot).unwrap()
+      const updateOpeningScene = openingScene(world, resolve, sisterRoot)
       const modelScene = (await assets.load(assets.parseGuid(config.brotherScene), 'scene')).unwrap()
       yield () => assets.release(modelScene).unwrap()
       const modelRoot = assets.instantiate(modelScene, world, brotherBody).unwrap()
@@ -233,7 +242,9 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
       gameHost.setPointerLockAllowed?.(true)
       yield () => gameHost.setPointerLockAllowed?.(false)
 
-      let player = startPlayer()
+      let player = startGamePlayer()
+      updateOpeningScene(player)
+      let lastOpening = ''
       let lookSensitivity = defaultLookSensitivity
       let keyBindings: KeyBindings = defaultKeyBindings
       let editingKeys = false
@@ -256,6 +267,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
       const receiveSettings = ({ data }: MessageEvent) => {
         if (data?.channel === 'voxel-horror/input-active' && typeof data.active === 'boolean') {
           inputActive = data.active
+          if (inputActive) lastOpening = ''
           wasPointerLocked = false
           player.jumpBuffer = 0
         }
@@ -284,7 +296,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           const dx = cameraPos[0] - player.x
           const dz = cameraPos[2] - player.z
           return {
-            ...player, lookSensitivity, bodyY: body.pos[1], bodyHeightScale: body.scale[1],
+            ...player, opening: player.opening ?? null, openingView: player.opening ? openingView(player.opening, player) : null, lookSensitivity, bodyY: body.pos[1], bodyHeightScale: body.scale[1],
             keyBindings: Object.fromEntries(actions.map(action => [action, [...keyBindings[action]]])),
             bodyClip, bodyClipTime, bodyPos: Array.from(body.pos),
             bodyJointRotations: joints.map(joint => Array.from(world.get(joint, Transform).unwrap().quat)),
@@ -328,6 +340,15 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
             jump: pressed('jump'),
             restart: restarting,
           }, elapsed, lookSensitivity)
+          if (next.opening) {
+            updateOpeningScene(next)
+            const view = openingView(next.opening, next)
+            const encoded = JSON.stringify(view)
+            if (encoded !== lastOpening) {
+              lastOpening = encoded
+              port?.postMessage({ channel: openingChannel, view })
+            }
+          }
           if (next.doorOpen !== player.doorOpen) {
             world.set(doorEntity, Transform, { pos: [door.center[0], door.center[1] + (next.doorOpen ? 2.2 : 0), door.center[2]] }).unwrap()
           }
@@ -426,8 +447,9 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           const lookDown = Math.max(0, Math.min(1, (next.pitch - 0.72) / 0.77))
           const lookBlend = lookDown * lookDown * (3 - 2 * lookDown)
           const setback = (0.17 * runFraming + 0.36 * crawlFraming) * lookBlend
-          if (bodyMoved || framingChanged || next.pitch !== player.pitch) {
-            world.set(brotherBody, Transform, brotherBodyTransform(next, setback)).unwrap()
+          if (bodyMoved || framingChanged || next.opening?.phase !== player.opening?.phase || next.pitch !== player.pitch) {
+            world.set(brotherBody, Transform, next.opening && ['wake', 'rise'].includes(next.opening.phase)
+              ? { pos: [0, -50, 0] } : brotherBodyTransform(next, setback)).unwrap()
           }
           const duration = brotherClips[clip === 'Crouch_Walk' ? 'Walk' : clip].duration
           const changed = restarting || clip !== bodyClip
@@ -480,9 +502,9 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
               pos: frame.eye,
               quat: [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1],
             }).unwrap()
-          } else if (bodyMoved || framingChanged || next.pitch !== player.pitch || Math.abs(bob - cameraBob) > 0.0001) {
+          } else if (bodyMoved || framingChanged || next.opening?.phase !== player.opening?.phase || next.opening?.active !== player.opening?.active || next.pitch !== player.pitch || Math.abs(bob - cameraBob) > 0.0001 || (next.opening && cutsPlayerControl(next.opening))) {
             cameraBob = bob
-            const eye = cameraEye(next, cameraBob, 0.08 * Math.max(runFraming, crawlFraming))
+            const eye = (next.opening && openingCamera(next.opening, next)) ?? cameraEye(next, cameraBob, 0.08 * Math.max(runFraming, crawlFraming))
             const focus: Vec3 = [
               eye[0] + Math.cos(next.pitch) * Math.sin(next.yaw),
               eye[1] - Math.sin(next.pitch),
@@ -541,6 +563,7 @@ export default definePack({
         config: {
           scene: { $asset: guidText(sceneKey) },
           brotherScene: { $asset: brotherScene },
+          sisterScene: { $asset: sisterSceneGuid },
           clips: Object.fromEntries(clipNames.map(name => [name, { $asset: brotherClips[name].guid }])),
         },
       },
