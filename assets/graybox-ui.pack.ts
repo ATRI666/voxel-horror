@@ -4,6 +4,9 @@ import type { Plugin } from '@forgeax/engine/plugin'
 import type {} from '@forgeax/engine/app'
 import { ok } from '@forgeax/engine/types'
 import { defaultLookSensitivity, lookSettingsChannel, maxLookSensitivity, minLookSensitivity } from '../src/graybox.ts'
+import { actions, actionNames, canBindKey, defaultKeyBindings, keyBindingsChannel, keyBindingsStorage, keyLabel, readKeyBindings, type Action } from '../src/key-bindings.ts'
+import { bindBrowserGameInput } from './browser-game-input.ts'
+import { houseChannel } from '../src/house-blockout.ts'
 
 const packageId = definePackageId('3121aef7-7698-4fe8-a18c-2ae4cd913304')
 export const uiRootGuid = AssetGuid.format(AssetGuid.derive(packageId, 'plugin/frontend'))
@@ -17,11 +20,10 @@ export const guide: Plugin = {
     if (!root) throw new Error('Voxel Horror requires the frontend UI root')
     ctx.effect(function* () {
       const guide = document.createElement('div')
-      guide.style.cssText = 'position:absolute;inset:0;pointer-events:none;color:#f2ece2;font:500 14px/1.5 system-ui,sans-serif'
+      guide.style.cssText = 'position:absolute;inset:0;pointer-events:none;user-select:none;color:#f2ece2;font:500 14px/1.5 system-ui,sans-serif'
       const panel = document.createElement('section')
       panel.style.cssText = 'position:absolute;left:20px;bottom:20px;max-width:calc(100% - 40px);box-sizing:border-box;padding:10px 14px;background:#111a21e8;border:1px solid #a5bcc15c;border-radius:6px'
       const controls = document.createElement('div')
-      controls.textContent = 'WASD 移动 · Shift 疾跑 · Ctrl 蹲伏 · 空格 跳跃／翻越／攀爬 · E 开门'
       const look = document.createElement('div')
       look.style.opacity = '0.8'
       const settings = document.createElement('button')
@@ -29,6 +31,122 @@ export const guide: Plugin = {
       settings.textContent = '鼠标灵敏度'
       settings.style.cssText = 'pointer-events:auto;margin-top:6px;padding:4px 8px;color:inherit;background:#263741;border:1px solid #a5bcc15c;border-radius:4px;cursor:pointer'
       settings.setAttribute('aria-expanded', 'false')
+      const keySettings = document.createElement('button')
+      keySettings.type = 'button'
+      keySettings.textContent = '更改键位'
+      keySettings.style.cssText = settings.style.cssText + ';margin-left:8px'
+      keySettings.setAttribute('aria-expanded', 'false')
+      const keyPanel = document.createElement('section')
+      keyPanel.hidden = true
+      keyPanel.setAttribute('aria-label', '键位设置')
+      keyPanel.style.cssText = 'pointer-events:auto;margin:6px 0 10px;max-height:52vh;overflow:auto'
+      const keyRows = document.createElement('div')
+      keyRows.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:4px 12px'
+      const message = document.createElement('div')
+      message.setAttribute('role', 'status')
+      const resetKeys = document.createElement('button')
+      resetKeys.type = 'button'
+      resetKeys.textContent = '恢复默认'
+      resetKeys.style.cssText = settings.style.cssText
+      keyPanel.append(keyRows, message, resetKeys)
+      const port = host?.presentationPort ?? host?.port
+      let bindings = readKeyBindings(null)
+      try {
+        bindings = readKeyBindings(JSON.parse(window.localStorage.getItem(keyBindingsStorage) ?? 'null'))
+      } catch {
+        // Defaults also work when embedded storage is unavailable.
+      }
+      let pendingAction: Action | undefined
+      const keyButtons = new Map<Action, HTMLButtonElement>()
+      const labels = (action: Action) => bindings[action].map(keyLabel).join(' / ')
+      const showKeys = () => {
+        for (const [action, button] of keyButtons) {
+          button.textContent = pendingAction === action ? '按下新键' : labels(action)
+          button.setAttribute('aria-label', `${actionNames[action]}：${button.textContent}`)
+        }
+        const movement = (['forward', 'left', 'backward', 'right'] as const).map(labels).join(' ')
+        renderHouse()
+        controls.textContent = `${movement} 移动 · ${labels('sprint')} 疾跑 · ${labels('crouch')} 蹲伏 · ${labels('jump')} 跳跃／翻越／攀爬 · ${labels('interact')} 开门`
+      }
+      const sendKeys = () => port?.postMessage({ channel: keyBindingsChannel, bindings, editing: !keyPanel.hidden })
+      const saveKeys = () => {
+        try {
+          window.localStorage.setItem(keyBindingsStorage, JSON.stringify(bindings))
+          return true
+        } catch {
+          return false
+        }
+      }
+      for (const action of actions) {
+        const row = document.createElement('div')
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px'
+        const label = document.createElement('span')
+        label.textContent = actionNames[action]
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.style.cssText = settings.style.cssText + ';margin-top:0'
+        row.append(label, button)
+        keyRows.append(row)
+        keyButtons.set(action, button)
+        button.addEventListener('click', () => {
+          pendingAction = action
+          showKeys()
+          message.textContent = '按下新键，或按 Esc 取消。'
+        })
+      }
+      const setKeyPanelOpen = (open: boolean) => {
+        keyPanel.hidden = !open
+        pendingAction = undefined
+        keySettings.setAttribute('aria-expanded', String(open))
+        message.textContent = '选择一个操作来修改按键。'
+        showKeys()
+        sendKeys()
+      }
+      keySettings.addEventListener('click', () => setKeyPanelOpen(Boolean(keyPanel.hidden)))
+      resetKeys.addEventListener('click', () => {
+        bindings = { ...defaultKeyBindings }
+        pendingAction = undefined
+        showKeys()
+        sendKeys()
+        message.textContent = saveKeys() ? '已恢复默认键位。' : '已恢复默认，当前浏览器无法保存。'
+      })
+      const captureKey = (event: KeyboardEvent) => {
+        if (keyPanel.hidden || (!pendingAction && event.code !== 'Escape')) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        if (event.repeat) return
+        if (event.code === 'Escape') {
+          if (!pendingAction) {
+            setKeyPanelOpen(false)
+            keySettings.focus()
+            return
+          }
+          pendingAction = undefined
+          message.textContent = '已取消改键。'
+          showKeys()
+          return
+        }
+        const action = pendingAction
+        if (!action) return
+        if (!canBindKey(event.code) || event.altKey || event.metaKey ||
+          (event.ctrlKey && !event.code.startsWith('Control')) ||
+          (event.shiftKey && !event.code.startsWith('Shift'))) {
+          message.textContent = '请按一个可用的单键。'
+          return
+        }
+        const conflict = actions.find(other => other !== action && bindings[other].includes(event.code))
+        if (conflict) {
+          message.textContent = `${keyLabel(event.code)} 已用于${actionNames[conflict]}，请换一个键。`
+          return
+        }
+        bindings = { ...bindings, [action]: [event.code] }
+        pendingAction = undefined
+        showKeys()
+        sendKeys()
+        message.textContent = saveKeys() ? '已保存键位。' : '键位已生效，当前浏览器无法保存。'
+      }
+      window.addEventListener('keydown', captureKey, true)
+      yield () => window.removeEventListener('keydown', captureKey, true)
       const adjustment = document.createElement('label')
       adjustment.hidden = true
       adjustment.style.cssText = 'pointer-events:auto;margin-left:8px'
@@ -49,30 +167,60 @@ export const guide: Plugin = {
       })
       slider.addEventListener('input', () => {
         value.textContent = `${slider.value}%`
-        const port = host?.presentationPort ?? host?.port
         port?.postMessage({ channel: lookSettingsChannel, value: slider.valueAsNumber })
       })
       const update = () => {
         const locked = host?.controlMode?.read() === 'pointer-locked'
         settings.hidden = locked
+        keySettings.hidden = locked
         if (locked) {
+          if (!keyPanel.hidden) setKeyPanelOpen(false)
           adjustment.hidden = true
           settings.setAttribute('aria-expanded', 'false')
         }
         look.textContent = locked
-          ? 'Esc 释放鼠标并调整灵敏度'
-          : '点击场景锁定鼠标，或按住右键转向'
+          ? 'Esc 释放鼠标并打开设置'
+          : '点击场景锁定鼠标，或按住鼠标中键转向'
       }
       const crosshair = document.createElement('div')
       crosshair.setAttribute('aria-hidden', 'true')
       crosshair.style.cssText = 'position:absolute;left:50%;top:50%;width:5px;height:5px;transform:translate(-50%,-50%);border:1px solid #f2ece2;border-radius:50%;box-shadow:0 0 3px #000'
-      panel.append(controls, look, settings, adjustment)
-      guide.append(panel, crosshair)
+      const hint = document.createElement('div')
+      hint.style.cssText = 'position:absolute;top:calc(50% + 18px);width:100%;text-align:center;text-shadow:0 1px 5px #000'
+      const blackout = document.createElement('div')
+      blackout.hidden = true
+      blackout.style.cssText = 'position:absolute;inset:0;background:#000;align-content:center;text-align:center'
+      let houseHint: unknown
+      let housePhase: unknown
+      const renderHouse = () => {
+        const hints = {
+          link: `${labels('interact')} 打开住宅测试入口`,
+          locked: '妹妹的房门锁着',
+          finish: `${labels('interact')} 打开入户门`,
+        }
+        hint.textContent = houseHint === 'link' || houseHint === 'locked' || houseHint === 'finish' ? hints[houseHint] : ''
+        blackout.hidden = housePhase !== 'blackout' && housePhase !== 'complete'
+        blackout.textContent = housePhase === 'complete' ? `住宅白盒体验结束 · 按 ${labels('restart')} 返回测试房间` : ''
+      }
+      const receiveHouse = ({ data }: MessageEvent) => {
+        if (data?.channel !== houseChannel) return
+        houseHint = data.hint
+        housePhase = data.phase
+        renderHouse()
+      }
+      port?.addEventListener('message', receiveHouse)
+      port?.start()
+      yield () => port?.removeEventListener('message', receiveHouse)
+      panel.append(keyPanel, controls, look, settings, keySettings, adjustment)
+      guide.append(panel, crosshair, hint, blackout)
       root.append(guide)
       yield () => guide.remove()
+      yield bindBrowserGameInput(guide, port)
       const unsubscribe = ctx.gameHost?.controlMode?.subscribe(update)
       if (unsubscribe) yield unsubscribe
       update()
+      showKeys()
+      sendKeys()
     }, 'voxel-horror/controls')
   },
 }

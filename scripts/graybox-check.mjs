@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { canOpenDoor, crouchingHeight, maxLookDown, standingHeight, startPlayer, updatePlayer } from '../src/graybox.ts'
+import { stairs, stairHeight } from '../src/house-blockout.ts'
 
 const neutral = { side: 0, forward: 0, lookX: 0, lookY: 0, sprint: false, crouch: false, interact: false, jump: false }
 function step(player, values, count = 1, elapsed = 1 / 60) {
@@ -15,8 +16,12 @@ assert.equal(step(start, { forward: 1, sprint: true, jump: true }).airSpeedZ, -6
 const airborne = step(takeoff, {}, 20)
 assert(airborne.y > 0 && airborne.verticalSpeed < 0)
 assert(airborne.z < takeoff.z)
-assert.deepEqual(step(airborne, { jump: true }), step(airborne, {}))
+assert.equal(step(airborne, { jump: true }).y, step(airborne, {}).y)
 assert.equal(step(airborne, {}, 60).y, 0)
+const running = step(start, { forward: 1, sprint: true }, 5)
+const zeroTimeJump = step(running, { forward: 1, sprint: true, jump: true }, 1, 0)
+const bufferedRunJump = step(zeroTimeJump, { forward: 1, sprint: true })
+assert(bufferedRunJump.y > 0 && bufferedRunJump.airSpeedZ === -6.5)
 assert.equal(step(start, { crouch: true, jump: true }).y, 0)
 const lowering = step(start, { crouch: true }, 6)
 assert(lowering.height < standingHeight && lowering.height > crouchingHeight)
@@ -108,6 +113,21 @@ for (const elapsed of [1 / 30, 1 / 60, 1 / 120]) {
 }
 const runningDrop = step(practiceTop, { side: -1, sprint: true }, 18)
 assert(runningDrop.steppedOff && Math.abs(runningDrop.airSpeedX + 3.6) < 1e-9)
+
+for (const elapsed of [1 / 120, 1 / 60, 1 / 30, 0.05]) {
+  for (const [z, yaw] of [[12.8, Math.PI], [14.8, 0], [12.15, 0]]) {
+    const x = (stairs.left + stairs.right) / 2
+    const stairStart = { ...start, x, z, yaw, y: stairHeight(x, z) }
+    let jumping = step(stairStart, { forward: 1, sprint: true, jump: true }, 1, elapsed)
+    assert(!jumping.grounded && jumping.y > stairStart.y && Math.abs(jumping.airSpeedZ) === 6.5)
+    for (let frame = 0; frame < Math.ceil(2 / elapsed) && !jumping.grounded; frame++) {
+      jumping = step(jumping, { forward: 1, sprint: true }, 1, elapsed)
+      const surface = stairHeight(jumping.x, jumping.z)
+      assert(surface === undefined || jumping.y >= surface - 1e-7, 'Jump entered the solid stairs')
+    }
+    assert(jumping.grounded, 'Jump failed to land on the stairs or landing')
+  }
+}
 for (const [x, z, yaw] of [[1.52, -0.65, Math.PI], [0.45, 0.32, Math.PI / 2], [2.6, 0.32, -Math.PI / 2]]) {
   const climb = step({ ...start, x, z, yaw }, { forward: 1, jump: true })
   assert.equal(climb.traversal?.kind, 'climb')
@@ -126,6 +146,6 @@ for (const [x, z, yaw, endX, endZ] of [
   assert(landed.grounded && landed.y === 0)
   assert(Math.abs(landed.x - endX) < 1e-9 && Math.abs(landed.z - endZ) < 1e-9)
 }
-console.log('PASS: movement, jumps, crouch clearance, door, four-sided vault and climb, and platform drop')
+console.log('PASS: movement, running jumps, stair landing, crouch clearance, door, vault, climb, and platform drop')
 
 

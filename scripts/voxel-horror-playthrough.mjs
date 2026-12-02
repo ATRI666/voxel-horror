@@ -2,13 +2,19 @@ import assert from 'node:assert/strict'
 
 /** @param {import('@forgeax/engine/devkit').PlayContext} play */
 export default async function playthrough(play) {
+  const startGame = () => play.page.getByRole('button', { name: '开始游戏', exact: true }).click()
+  const reloadGame = async () => {
+    await play.reload()
+    await startGame()
+  }
+  await startGame()
   const read = 'voxel-horror.player';
   const options = { read, timeoutMs: 15_000 };
   async function turn(drags, direction = 1) {
     const { width, height } = play.page.viewportSize();
     const center = { x: width / 2, y: height / 2 };
     for (let i = 0; i < drags; i++) {
-      await play.mouse.drag(center, { x: center.x + 196 * direction, y: center.y }, { button: 'right' });
+      await play.mouse.drag(center, { x: center.x + 196 * direction, y: center.y }, { button: 'middle' });
     }
   }
   const start = await play.step('spawn', async () => {
@@ -23,13 +29,13 @@ export default async function playthrough(play) {
     const { width, height } = play.page.viewportSize();
     const center = { x: width / 2, y: height / 2 };
     for (let i = 0; i < 10; i++) {
-      await play.mouse.drag(center, { x: center.x, y: center.y + 180 }, { button: 'right' });
+      await play.mouse.drag(center, { x: center.x, y: center.y + 180 }, { button: 'middle' });
     }
     const down = await play.state(read);
     assert(down.pitch > 1.4 && down.z - down.cameraPos[2] > 0.12);
     await play.screenshot('brother-standing-look-down');
     await play.screenshot('brother-head-shadow');
-    await play.reload();
+    await reloadGame();
   });
   await play.step('practice-room-climb-from-the-side', async () => {
     await play.keyboard.hold('KeyW', state => state.z < 0.36, options);
@@ -41,7 +47,7 @@ export default async function playthrough(play) {
     await play.advance(0.9);
     const top = await play.state(read);
     assert(top.grounded && top.y > 1.1 && Math.abs(top.x - 1.52) < 0.01);
-    await play.reload();
+    await reloadGame();
   });
   await play.step('practice-room-climb', async () => {
     await play.keyboard.hold('KeyD', state => state.x > 1.45, options);
@@ -63,7 +69,7 @@ export default async function playthrough(play) {
     const landed = await play.state(read);
     assert(landed.z < falling.z - 0.1);
     await play.screenshot('platform-drop-landing');
-    await play.reload();
+    await reloadGame();
   });
   await play.step('jump-and-land', async () => {
     await play.keyboard.hold('Space', (state) => state.y > 0.2, options);
@@ -74,18 +80,18 @@ export default async function playthrough(play) {
     await play.keyboard.hold('KeyW', (state) => state.y === 0 && state.cameraBob < -0.015, options);
     assert.equal((await play.state(read)).verticalSpeed, 0);
     await play.screenshot('brother-land');
-    await play.reload();
+    await reloadGame();
   });
   await play.step('look', async () => {
     const { width, height } = play.page.viewportSize();
     await play.mouse.drag(
       { x: width / 2, y: height / 2 },
       { x: width / 2 + 64, y: height / 2 },
-      { button: 'right' },
+      { button: 'middle' },
     );
     assert(Math.abs((await play.state(read)).yaw - start.yaw) > 0.02);
     await play.screenshot('turn');
-    await play.reload();
+    await reloadGame();
     assert(Math.abs((await play.state(read)).yaw) < 0.01);
   });
   await play.step('walk-and-sprint', async () => {
@@ -101,15 +107,15 @@ export default async function playthrough(play) {
     await play.screenshot('sprint');
   });
   await play.step('walking-and-running-jump', async () => {
-    await play.reload();
+    await reloadGame();
     await play.keyboard.hold(['KeyW', 'Space'], (state) => state.y > 0.2, options);
     assert.equal((await play.state(read)).airSpeedZ, -4.5);
     await play.screenshot('walking-jump');
-    await play.reload();
+    await reloadGame();
     await play.keyboard.hold(['KeyW', 'ShiftLeft', 'Space'], (state) => state.y > 0.2, options);
     assert.equal((await play.state(read)).airSpeedZ, -6.5);
     await play.screenshot('running-jump');
-    await play.reload();
+    await reloadGame();
   });
   await play.step('stand-blocked-by-low-ceiling', async () => {
     await play.keyboard.hold('KeyW', (state) => state.z < -6.6, options);
@@ -176,7 +182,7 @@ export default async function playthrough(play) {
     assert(climb.grounded && climb.y > 1.3 && Math.abs(climb.y - climb.bodyY) < 1e-5);
     await play.screenshot('brother-platform');
   });
-  await play.reload();
+  await reloadGame();
   const reset = await play.state(read);
   assert.equal(reset.doorOpen, false);
   assert(Math.abs(reset.z - start.z) < 0.01);

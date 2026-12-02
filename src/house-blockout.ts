@@ -1,0 +1,189 @@
+import type { Block, Vec3 } from './graybox.ts'
+
+export const houseChannel = 'voxel-horror/house'
+export const lowerFloor = -3.16
+const ceiling = 2.98
+const wall = 0.16
+const exitCorridorStart = 8
+const exitCorridorEnd = 16
+const exitCenterZ = 9.35
+const exitHallWidth = 1.7
+const exitDoorWidth = 1.1
+
+export const houseEntrance = { id: 'house-link-door', center: [-1.65, 1.08, 3.5], size: [1.28, 2.16, wall], surface: 'door' } as const satisfies Block
+export const sisterDoor = { id: 'house-2f-sister-door', center: [1.99, 1.08, 9], size: [0.98, 2.16, wall], surface: 'door' } as const satisfies Block
+export const frontDoor = { id: 'house-1f-front-door', center: [exitCorridorEnd, lowerFloor + 1.08, exitCenterZ], size: [wall, 2.16, exitDoorWidth], surface: 'door' } as const satisfies Block
+
+export const stairs = { left: 5.5, right: 8, opening: 10.8, slopeStart: 11.12, end: 15.6, landingEnd: 16, steps: 14 }
+
+export function stairHeight(x: number, z: number): number | undefined {
+  if (x <= stairs.left || x >= stairs.right || z < stairs.opening || z > stairs.landingEnd) return
+  if (z <= stairs.slopeStart) return 0
+  // Keep walking contact through the seam between the flight and the lower landing.
+  const progress = (z - stairs.slopeStart) / (stairs.end - stairs.slopeStart)
+  return lowerFloor * Math.min(1, progress)
+}
+
+export const houseBlocks: Block[] = []
+export const houseDecor: Block[] = []
+
+type Range = readonly [number, number]
+type Opening = readonly [number, number]
+const exitHall: Range = [exitCenterZ - exitHallWidth / 2, exitCenterZ + exitHallWidth / 2]
+const exitOpening: Opening = [exitCenterZ - exitDoorWidth / 2, exitCenterZ + exitDoorWidth / 2]
+
+function volume(id: string, x: Range, y: Range, z: Range, surface: Block['surface'] = 'wall', into = houseBlocks) {
+  const [left, right] = x
+  const [bottom, top] = y
+  const [near, far] = z
+  into.push({ id, center: [(left + right) / 2, (bottom + top) / 2, (near + far) / 2], size: [right - left, top - bottom, far - near], surface })
+}
+
+function partition(id: string, axis: 'x' | 'z', at: number, span: Range, base: number, openings: readonly Opening[] = []) {
+  const cross = [at - wall / 2, at + wall / 2] as const
+  function section(suffix: string, along: Range, height: Range, surface: Block['surface'] = 'wall') {
+    volume(`${id}-${suffix}`, axis === 'x' ? cross : along, height, axis === 'z' ? cross : along, surface)
+  }
+  let start = span[0]
+  for (const [i, [left, right]] of openings.entries()) {
+    section(String(i), [start, left], [base, base + ceiling])
+    section(`header-${i}`, [left, right], [base + 2.16, base + ceiling], 'trim')
+    start = right
+  }
+  section('end', [start, span[1]], [base, base + ceiling])
+}
+
+function floor(id: string, x: Range, y: number, z: Range) {
+  volume(id, x, [y - 0.18, y], z, 'floor')
+}
+
+function furniture(id: string, x: Range, y: number, height: number, z: Range, surface: Block['surface'] = 'furniture') {
+  volume(id, x, [y, y + height], z, surface)
+}
+
+function window(id: string, x: Range, z: number, base: number) {
+  volume(id, x, [base + 1.28, base + 2.24], [z + 0.082, z + 0.11], 'trim', houseDecor)
+  volume(`${id}-pane`, [x[0] + 0.08, x[1] - 0.08], [base + 1.36, base + 2.16], [z + 0.111, z + 0.13], 'window', houseDecor)
+}
+
+floor('house-link-floor', [-2.4, -0.9], 0, [3.45, 5.12])
+for (const x of [-2.36, -0.94]) partition(`house-link-wall-${x < -2 ? 'left' : 'right'}`, 'x', x, [3.5, 5], 0)
+volume('house-link-ceiling', [-2.44, -0.86], [2.28, 2.46], [3.5, 5], 'floor')
+
+floor('house-2f-deck', [-4, stairs.left], 0, [5, 17])
+floor('house-2f-east-deck', [stairs.left, 8], 0, [5, stairs.opening])
+floor('house-2f-stair-back-deck', [stairs.left, 8], 0, [stairs.end, 17])
+floor('house-2f-ceiling', [-4, 8], 3.16, [5, 17])
+partition('house-2f-wall-north', 'z', 5, [-4, 8], 0, [[-2.3, -1]])
+partition('house-2f-wall-south', 'z', 17, [-4, 8], 0)
+partition('house-2f-wall-west', 'x', -4, [9, 17], 0)
+floor('house-2f-bedroom-extension', [-14.2, -4], 0, [5, 14.1])
+floor('house-2f-bedroom-extension-ceiling', [-14.2, -4], 3.16, [5, 14.1])
+partition('house-2f-bedroom-north-extension', 'z', 5, [-14.2, -4], 0)
+partition('house-2f-bedroom-south-extension', 'z', 14.1, [-14.2, -4], 0)
+partition('house-2f-bedroom-west-extension', 'x', -14.2, [5, 14.1], 0)
+partition('house-2f-bedroom-ensuite-north', 'z', 10.1, [-14.2, -9.8], 0)
+partition('house-2f-bedroom-ensuite-divider', 'x', -9.8, [10.1, 14.1], 0, [[11.0, 12.4]])
+partition('house-2f-wall-east', 'x', 8, [5, 17], 0)
+partition('house-2f-bedroom-divider', 'x', 0, [5, 9], 0)
+partition('house-2f-study-divider', 'x', 3.5, [5, 9], 0)
+partition('house-2f-hall-north', 'z', 9, [-4, 8], 0, [[-2.25, -1.05], [1.5, 2.48], [5.75, 6.95]])
+partition('house-2f-hall-south', 'z', 10.8, [-4, stairs.left], 0, [[-2.55, -1.45]])
+partition('house-2f-bathroom-east', 'x', 0, [10.8, 17], 0)
+partition('house-2f-stair-guard', 'x', stairs.left, [10.8, 17], 0)
+partition('house-2f-stair-end', 'z', stairs.end, [stairs.left, 8], 0)
+volume('house-2f-bathroom-board', [-2.55, -1.45], [0, 2.16], [10.73, 10.87], 'trim')
+volume('house-2f-crouch-passage', [0.48, 1.36], [1.17, ceiling], [9.03, 10.76], 'lintel')
+volume('house-2f-sister-lock', [2.28, 2.43], [1.02, 1.2], [9.082, 9.125], 'trim', houseDecor)
+window('house-2f-bedroom-window', [-3.5, -2.5], 5, 0)
+window('house-2f-sister-window', [1.1, 2.4], 5, 0)
+window('house-2f-study-window', [4.5, 5.7], 5, 0)
+furniture('house-2f-bedroom-bed-base', [-8.9, -7.35], 0, 0.35, [5.52, 7.63])
+furniture('house-2f-bedroom-mattress', [-8.86, -7.39], 0.35, 0.18, [5.56, 7.59], 'fixture')
+furniture('house-2f-bedroom-headboard', [-8.9, -7.35], 0.35, 0.55, [5.38, 5.52])
+furniture('house-2f-bedroom-pillow', [-8.68, -7.57], 0.53, 0.08, [5.64, 5.97], 'fixture')
+furniture('house-2f-bedroom-wardrobe', [-13.97, -13.28], 0, 1.92, [6.13, 8.63])
+furniture('house-2f-bedroom-desk-top', [-0.76, -0.1], 0.70, 0.08, [7.13, 8.61], 'fixture')
+furniture('house-2f-bedroom-desk-left', [-0.7, -0.12], 0, 0.70, [7.16, 7.28])
+furniture('house-2f-bedroom-desk-right', [-0.7, -0.12], 0, 0.70, [8.45, 8.58])
+furniture('house-2f-bedroom-ensuite-vanity', [-11.88, -10.12], 0, 0.82, [10.24, 10.89], 'fixture')
+furniture('house-2f-bedroom-ensuite-basin', [-11.5, -10.7], 0.82, 0.10, [10.34, 10.78])
+furniture('house-2f-bedroom-ensuite-toilet', [-13.95, -13.17], 0, 0.43, [11.04, 11.55], 'fixture')
+furniture('house-2f-bedroom-ensuite-cistern', [-13.95, -13.73], 0.43, 0.33, [11.04, 11.55], 'fixture')
+volume('house-2f-bedroom-ensuite-shower-tray', [-13.99, -12.54], [0, 0.025], [12.54, 13.96], 'fixture', houseDecor)
+furniture('house-2f-study-desk', [3.68, 5.35], 0, 0.76, [5.27, 5.96], 'fixture')
+furniture('house-2f-study-bookshelf', [7.39, 7.91], 0, 1.87, [5.42, 7.5])
+furniture('house-2f-study-cabinet', [3.61, 4.34], 0, 1.12, [7.02, 8.17])
+furniture('house-2f-study-crate', [4.51, 5.04], 0, 0.42, [7.58, 8.18], 'fixture')
+
+floor('house-1f-deck', [-4, exitCorridorStart], lowerFloor, [5, 17])
+partition('house-1f-wall-north', 'z', 5, [-4, 8], lowerFloor)
+partition('house-1f-wall-south', 'z', 17, [-4, 8], lowerFloor)
+partition('house-1f-wall-west', 'x', -4, [5, 17], lowerFloor)
+partition('house-1f-wall-east', 'x', exitCorridorStart, [5, 17], lowerFloor, [exitHall])
+partition('house-1f-kitchen-west', 'x', 4.15, [5, 14.36], lowerFloor, [[7.35, 8.95]])
+partition('house-1f-kitchen-south', 'z', 10.65, [4.15, 8], lowerFloor)
+partition('house-1f-stair-west', 'x', stairs.left, [10.65, 15.38], lowerFloor)
+partition('house-1f-stair-under', 'z', 12.5, [4.15, stairs.left], lowerFloor)
+partition('house-1f-cabinet-north', 'x', 5.85, [5, 6.75], lowerFloor)
+partition('house-1f-cabinet-south', 'x', 5.85, [9.68, 10.65], lowerFloor)
+window('house-1f-dining-window', [-3.4, -1.8], 5, lowerFloor)
+window('house-1f-kitchen-window', [6.18, 7.53], 5, lowerFloor)
+
+const stepDepth = (stairs.end - stairs.slopeStart) / stairs.steps
+const rise = -lowerFloor / stairs.steps
+for (let i = 0; i < stairs.steps; i++) {
+  const z = stairs.slopeStart + i * stepDepth
+  volume(`house-stair-tread-${i}`, [stairs.left, stairs.right], [lowerFloor - 0.02, -(i + 1) * rise], [z, z + stepDepth], i % 2 ? 'floor' : 'fixture', houseDecor)
+}
+volume('house-stair-top-landing', [stairs.left, stairs.right], [-0.18, 0], [stairs.opening, stairs.slopeStart], 'floor', houseDecor)
+
+furniture('house-1f-living-sofa-base', [-3.76, -2.78], lowerFloor, 0.42, [13.38, 16.15])
+furniture('house-1f-living-sofa-back', [-3.76, -3.53], lowerFloor + 0.42, 0.49, [13.38, 16.15], 'fixture')
+furniture('house-1f-living-coffee-table', [-2.24, -0.97], lowerFloor, 0.42, [14.25, 15.31], 'fixture')
+furniture('house-1f-living-media-unit', [-0.6, 1.46], lowerFloor, 0.53, [16.31, 16.87])
+furniture('house-1f-living-vault', [3.85, 4.36], lowerFloor, 0.65, [14.36, 17.05], 'vault')
+furniture('house-1f-dining-table', [-2.55, -0.62], lowerFloor, 0.76, [8.11, 9.16], 'fixture')
+for (const [i, [x, z]] of [[-2.43, 7.45], [-1.27, 7.45], [-2.43, 9.28], [-1.27, 9.28]].entries()) {
+  if (x === undefined || z === undefined) continue
+  furniture(`house-1f-dining-chair-${i}`, [x, x + 0.47], lowerFloor, 0.82, [z, z + 0.49])
+}
+furniture('house-1f-kitchen-counter', [4.24, 5.65], lowerFloor, 0.86, [5.15, 5.76])
+furniture('house-1f-kitchen-climb', [5.4, 6.32], lowerFloor, 1.23, [6.75, 9.68], 'climb')
+furniture('house-1f-foyer-shoe-cabinet', [6.68, 7.74], lowerFloor, 0.57, [10.01, 10.5])
+
+const corridorSpan: Range = [exitCorridorStart, exitCorridorEnd]
+const corridorShell: Range = [exitHall[0] - wall, exitHall[1] + wall]
+floor('house-1f-exit-hall-floor', corridorSpan, lowerFloor, corridorShell)
+floor('house-1f-exit-hall-ceiling', corridorSpan, lowerFloor + ceiling + 0.18, corridorShell)
+partition('house-1f-exit-hall-north', 'z', exitHall[0] - wall / 2, corridorSpan, lowerFloor)
+partition('house-1f-exit-hall-south', 'z', exitHall[1] + wall / 2, corridorSpan, lowerFloor)
+partition('house-1f-exit-hall-end', 'x', exitCorridorEnd, corridorShell, lowerFloor, [exitOpening])
+
+const recess: Range = [exitCorridorEnd, exitCorridorEnd + 1]
+const recessHeight: Range = [lowerFloor, lowerFloor + 2.37]
+floor('house-scare-recess-floor', recess, lowerFloor, exitOpening)
+volume('house-scare-backdrop', [recess[1] - wall / 2, recess[1] + wall / 2], recessHeight, corridorShell, 'dark')
+volume('house-scare-recess-north', recess, recessHeight, [exitOpening[0] - wall, exitOpening[0]], 'dark')
+volume('house-scare-recess-south', recess, recessHeight, [exitOpening[1], exitOpening[1] + wall], 'dark')
+volume('house-scare-recess-ceiling', recess, [lowerFloor + 2.16, lowerFloor + 2.34], exitOpening, 'dark')
+volume('house-scare-shadow', [exitCorridorEnd + 0.48, exitCorridorEnd + 0.63], [lowerFloor + 0.12, lowerFloor + 2.04], [exitCenterZ - 0.27, exitCenterZ + 0.27], 'shadow', houseDecor)
+
+export const houseLights = [
+  ['house-link-light', [-1.65, 2.1, 4.2], [0.82, 0.87, 1], 8],
+  ['house-2f-bedroom-light', [-2, 2.62, 7.2], [0.98, 0.92, 0.81], 18],
+  ['house-2f-bedroom-bed-light', [-8.6, 2.62, 7.0], [0.98, 0.92, 0.81], 16],
+  ['house-2f-bedroom-wardrobe-light', [-12.0, 2.62, 7.2], [0.98, 0.92, 0.81], 14],
+  ['house-2f-bedroom-passage-light', [-7.8, 2.62, 11.5], [0.93, 0.93, 0.9], 14],
+  ['house-2f-bedroom-ensuite-light', [-12, 2.62, 12.2], [0.93, 0.96, 1], 14],
+  ['house-2f-hall-west-light', [-0.8, 2.62, 9.9], [0.92, 0.93, 1], 14],
+  ['house-2f-hall-east-light', [3.2, 2.62, 9.95], [0.87, 0.91, 1], 14],
+  ['house-2f-study-light', [5.8, 2.62, 6.75], [1, 0.93, 0.8], 16],
+  ['house-stair-light', [6.7, 1.5, 13.4], [0.82, 0.88, 1], 13],
+  ['house-1f-living-light', [0.9, -0.55, 14.4], [1, 0.91, 0.79], 19],
+  ['house-1f-dining-light', [0.1, -0.55, 8.4], [0.95, 0.94, 0.9], 19],
+  ['house-1f-kitchen-light', [5.1, -0.58, 7.4], [0.81, 0.95, 1], 16],
+  ['house-1f-foyer-light', [7.3, -0.52, exitCenterZ], [0.93, 0.9, 0.85], 12],
+  ['house-1f-exit-hall-light', [exitCorridorStart + 2.1, -0.52, exitCenterZ], [0.88, 0.89, 0.91], 12],
+  ['house-1f-front-door-light', [exitCorridorEnd - 0.55, -0.52, exitCenterZ], [1, 0.45, 0.32], 15],
+] as const satisfies readonly (readonly [string, Vec3, Vec3, number])[]
