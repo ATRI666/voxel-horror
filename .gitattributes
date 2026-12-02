@@ -1,0 +1,22 @@
+# Normalize all text files to LF in the repository.
+# Working tree content is left untouched; git only converts on add/checkout.
+* text=auto eol=lf
+
+# Explicit binary types so git never attempts text normalization on them.
+*.glb  binary
+*.gltf binary
+*.bin  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.ktx2 binary
+*.wasm binary
+*.zip  binary
+*.ico  binary
+*.mp3  binary
+*.ogg  binary
+*.wav  binary
+*.ttf  binary
+*.woff  binary
+*.woff2 binary
