@@ -7,3 +7,10 @@ artifacts/
 .game-builder/covers/
 .game-builder/artifacts/
 .game-builder/reference/
+
+# AI 助手镜像目录（各工具共享的 skills 副本，不入库）
+.agents/
+.claude/
+.codebuddy/
+.cursor/
+.workbuddy/
