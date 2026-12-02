@@ -7,7 +7,7 @@ const wall = 0.16
 const exitCorridorStart = 8
 const exitCorridorEnd = 16
 const exitCenterZ = 9.35
-const exitHallWidth = 1.7
+const exitHallWidth = 2.55
 const exitDoorWidth = 1.1
 
 export const houseEntrance = { id: 'house-link-door', center: [-1.65, 1.08, 3.5], size: [1.28, 2.16, wall], surface: 'door' } as const satisfies Block
