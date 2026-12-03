@@ -74,7 +74,7 @@
     "mesh:SisterVoxel": {
       "materialSlots": [
         {
-          "defaultMaterialGuid": "01a237c9-08d1-73c7-9cd1-78802918ecf3",
+          "defaultMaterialGuid": "01a23ac0-03c9-7ace-8e70-24bb48cb7143",
           "slotName": "SisterPixelMat",
           "sourceKey": "material:SisterPixelMat"
         }
@@ -83,67 +83,67 @@
   },
   "subAssets": [
     {
-      "guid": "01a237c9-08d1-73c7-9cd1-787fe20aad92",
+      "guid": "01a23ac0-03c8-7b07-b9ef-b612fd964d9d",
       "kind": "mesh",
       "name": "SisterVoxel",
       "sourceIndex": 0,
       "sourceKey": "mesh:SisterVoxel"
     },
     {
-      "guid": "01a237c9-08d1-73c7-9cd1-78802918ecf3",
+      "guid": "01a23ac0-03c9-7ace-8e70-24bb48cb7143",
       "kind": "material",
       "name": "SisterPixelMat",
       "sourceIndex": 0,
       "sourceKey": "material:SisterPixelMat"
     },
     {
-      "guid": "01a237c9-08d1-73c7-9cd1-78814d96ef51",
+      "guid": "01a23ac0-03c9-7ace-8e70-24bc7b62078b",
       "kind": "scene",
       "name": "Scene",
       "sourceIndex": 0,
       "sourceKey": "scene:Scene"
     },
     {
-      "guid": "01a237c9-08d1-73c7-9cd1-78822698ca26",
+      "guid": "01a23ac0-03c9-7ace-8e70-24bd7eb3dfe5",
       "kind": "texture",
       "name": "SisterPixelTex",
       "sourceIndex": 0,
       "sourceKey": "texture:SisterPixelTex"
     },
     {
-      "guid": "01a237c9-08d1-73c7-9cd1-7883cc044eda",
+      "guid": "01a23ac0-03c9-7ace-8e70-24be8811ccd9",
       "kind": "sampler",
       "sourceIndex": 0,
       "sourceKey": "sampler"
     },
     {
-      "guid": "01a237c9-08d1-73c7-9cd1-78841ed798bb",
+      "guid": "01a23ac0-03c9-7ace-8e70-24bf60ffd5d8",
       "kind": "skeleton",
       "sourceIndex": 0,
       "sourceKey": "skeleton"
     },
     {
-      "guid": "01a237c9-08d1-73c7-9cd1-78855d84cd37",
+      "guid": "01a23ac0-03c9-7ace-8e70-24c02f9477b4",
       "kind": "skin",
       "sourceIndex": 0,
       "sourceKey": "skin"
     },
     {
-      "guid": "01a237c9-08d1-73c7-9cd1-788649754bdd",
+      "guid": "01a23ac0-03c9-7ace-8e70-24c1137f5b77",
       "kind": "animation-clip",
       "name": "Idle",
       "sourceIndex": 0,
       "sourceKey": "animation-clip:Idle"
     },
     {
-      "guid": "01a237c9-08d1-73c7-9cd1-788793053ca9",
+      "guid": "01a23ac0-03c9-7ace-8e70-24c209237b90",
       "kind": "animation-clip",
       "name": "Walk",
       "sourceIndex": 1,
       "sourceKey": "animation-clip:Walk"
     },
     {
-      "guid": "01a237c9-08d1-73c7-9cd1-78881ef49539",
+      "guid": "01a23ac0-03c9-7ace-8e70-24c31a4bab3d",
       "kind": "animation-clip",
       "name": "Wave",
       "sourceIndex": 2,

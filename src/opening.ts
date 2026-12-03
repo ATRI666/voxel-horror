@@ -1,4 +1,5 @@
 import type { Block, Controls, Player, Vec3 } from './graybox.ts'
+import { lowerFloor, stairHeight, stairs } from './house-blockout.ts'
 
 export const openingChannel = 'voxel-horror/opening'
 // Keep authored bedroom, ensuite and street coordinates in the same local space.
@@ -24,14 +25,14 @@ export const chores = [
 ] as const satisfies readonly { name: string, done: string, at: Vec3, seconds: number }[]
 
 const wakeLines = [
-  [5.8, '哥……'], [7.3, '哥哥！起床啦！'], [9.7, '太阳都晒到屁股啦，你怎么还在睡呀？'],
-  [13.1, '不是说好了今天陪我出去玩的吗？'], [16.3, '快起来啦，今天可是你答应我的！'],
-  [20, '我先出去等你，你赶紧收拾一下哦！'],
+  [5.8, '……哥。', 0.34], [7.3, '几点了还睡啊。', 1.23], [9.7, '早饭我都吃完了，你还躺着。', 2.10],
+  [13.1, '昨天你自己答应今天带我出门的。', 2.42], [16.3, '赶紧去换衣服洗把脸，别磨蹭了。', 2.82],
+  [20, '我在楼下等你，搞快点啊。', 2.01],
 ] as const
 const reminderLines = [
-  [4.9, '哥！你好了没有呀？'], [7, '我都在楼下等你半天啦！'],
-  [10.3, '不是说好了今天一起出去玩的吗？'], [13.4, '快点快点，我先下去等你！'],
-  [16.2, '你可不许又赖床哦！'], [19.1, '记得出来找我！'],
+  [4.9, '还没弄完吗？', 0.99], [7, '怎么上面半天没动静。', 1.45],
+  [10.3, '外头今天安静得有点奇怪，冷飕飕的。', 2.96], [13.4, '算了，我先去楼梯口等你。', 2.04],
+  [16.2, '别在屋里待太久了。', 1.35], [19.1, '记得出来找我。', 1.05],
 ] as const
 
 export type Opening = {
@@ -149,34 +150,152 @@ function walk(from: Vec3, to: Vec3, time: number, start: number, end: number): V
   return [mix(from[0], to[0], p), 0, mix(from[2], to[2], p)]
 }
 
-export function sisterPose(state: Opening, player: Player) {
+function speechWindow(lines: readonly (readonly [number, string, number])[], time: number) {
+  let activeIndex = -1
+  let talking = 0
+  let speechElapsed = 0
+  for (const [i, [start, , duration]] of lines.entries()) {
+    const u = time - start
+    if (u >= 0 && u <= duration) {
+      activeIndex = i
+      speechElapsed = u
+      talking = ease(clamp(u / 0.09)) * ease(clamp((duration - u) / 0.14))
+    }
+  }
+  return { activeIndex, talking, speechElapsed }
+}
+
+export function sisterPose(state: Opening, player: Player, exploreElapsed = -1) {
+  const angle = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
+  const signedDelta = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
+
+  if (state.phase === 'tutorial' || (state.phase === 'explore' && exploreElapsed >= 0 && exploreElapsed < 3.6)) {
+    if (state.phase === 'tutorial' && player.x <= 1.45) return null
+    const stairWait: Vec3 = [(stairs.left + stairs.right) / 2, 0, stairs.opening - 0.55]
+    const stairBottom: Vec3 = [(stairs.left + stairs.right) / 2, lowerFloor, stairs.end - 0.15]
+    const downYaw = 0
+    if (state.phase === 'tutorial') {
+      const yaw = Math.atan2(player.x - stairWait[0], player.z - stairWait[2])
+      const waveCycle = Math.max(0, Math.sin(state.time * 1.45))
+      const wave = waveCycle > 0.05 ? ease(Math.min(1, waveCycle * 1.6)) : 0
+      return {
+        at: stairWait, yaw, stride: 0, bob: 0, talk: 0, talking: 0, lean: 0, tap: 0, close: 0, push: 0,
+        gestureL: 0, gestureR: 0, point: 0, wave, lookBack: 0, headYaw: 0, stance: 1, hips: false, hipsL: false, footTap: 0,
+      }
+    }
+    const turnDown = ease(progress(exploreElapsed, 0, 0.5))
+    const walkP = ease(progress(exploreElapsed, 0.45, 3.45))
+    const z = mix(stairWait[2], stairBottom[2], walkP)
+    const y = stairHeight(stairWait[0], z) ?? 0
+    const at: Vec3 = [stairWait[0], y, z]
+    const towardPlayer = Math.atan2(player.x - stairWait[0], player.z - stairWait[2])
+    const yaw = angle(towardPlayer, downYaw, turnDown)
+    const strideGain = ease(progress(exploreElapsed, 0.45, 0.72)) * (1 - ease(progress(exploreElapsed, 3.25, 3.6)))
+    const pace = Math.max(0, exploreElapsed - 0.45) * 11.5
+    const stride = Math.sin(pace) * strideGain
+    const bob = strideGain * 0.008 * (1 + Math.cos(2 * pace))
+    const wave = 1 - ease(progress(exploreElapsed, 0, 0.4))
+    return {
+      at, yaw, stride, bob, talk: 0, talking: 0, lean: -0.06 * strideGain, tap: 0, close: 0, push: 0,
+      gestureL: 0, gestureR: 0, point: 0, wave: Math.max(0, wave) * 0.6, lookBack: 0, headYaw: 0, stance: 1 - strideGain, hips: false, hipsL: false, footTap: 0,
+    }
+  }
+
   if (state.phase !== 'wake' && state.phase !== 'reminder') return null
   const { time } = state
   const reminder = state.phase === 'reminder'
   const arrive = reminder ? 4.8 : 5.8
   const destination = reminder ? center : bedside
+  const sideStepSpot: Vec3 = [mix(center[0], threshold[0], 0.30), 0, mix(center[2], threshold[2], 0.30)]
   const turn = 22
   const entering = reminder ? 2 : 1.15
   const crossing = reminder ? 3 : 2.15
   if (time < entering || time >= 26.4) return null
-  const at = time < crossing ? walk(hall, threshold, time, entering, crossing) : time < arrive ? walk(threshold, destination, time, crossing, arrive)
-    : time < turn + 0.42 ? destination : time < 25.5 ? walk(destination, threshold, time, turn + 0.42, 25.5)
-      : walk(threshold, hall, time, 25.5, 26.4)
-  const towardDoor = Math.atan2(threshold[0] - destination[0], threshold[2] - destination[2])
+
+  let at: Vec3
+  if (time < crossing) {
+    at = walk(hall, threshold, time, entering, crossing)
+  } else if (time < arrive) {
+    at = walk(threshold, destination, time, crossing, arrive)
+  } else if (reminder && time >= 13.2 && time < 14.8) {
+    const pStep = ease(progress(time, 13.2, 14.8))
+    at = [mix(center[0], sideStepSpot[0], pStep), 0, mix(center[2], sideStepSpot[2], pStep)]
+  } else if (reminder && time >= 14.8 && time < turn + 0.42) {
+    at = sideStepSpot
+  } else if (time < turn + 0.42) {
+    at = destination
+  } else if (time < 25.5) {
+    const departFrom = reminder ? sideStepSpot : destination
+    at = walk(departFrom, threshold, time, turn + 0.42, 25.5)
+  } else {
+    at = walk(threshold, hall, time, 25.5, 26.4)
+  }
+
+  const towardDoor = Math.atan2(threshold[0] - at[0], threshold[2] - at[2])
   const towardPlayer = Math.atan2(player.x - at[0], player.z - at[2])
   const towardBed = Math.atan2(destination[0] - threshold[0], destination[2] - threshold[2])
-  const angle = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
-  const yaw = time < crossing ? bedroomYaw - Math.PI / 2 : time < arrive ? angle(towardBed, towardPlayer, ease(progress(time, arrive - 0.45, arrive)))
-    : angle(towardPlayer, towardDoor, ease(progress(time, turn, turn + 0.42)))
-  const pace = time < arrive ? (time - entering) * 11 : (time - turn - 0.42) * 11
-  const strideGain = Math.max(ease(progress(time, entering, entering + 0.2)) * (1 - ease(progress(time, arrive - 0.32, arrive))),
-    ease(progress(time, turn + 0.42, turn + 0.66)))
-  const stride = Math.sin(pace) * strideGain
-  const talk = time >= arrive && time < 22 ? Math.sin(time * 8.5) : 0
-  const lean = reminder ? 0.07 : 0.42 * ease(progress(time, 5.3, 6.4)) * (1 - ease(progress(time, 17.8, 19.6)))
-  const tap = reminder ? 0 : ease(progress(time, 5.55, 6.35)) * (1 - ease(progress(time, 7.2, 8)))
+  const towardIn = Math.atan2(threshold[0] - hall[0], threshold[2] - hall[2])
+  const towardOut = Math.atan2(hall[0] - threshold[0], hall[2] - threshold[2])
+  const halfTurnYaw = angle(towardPlayer, towardDoor, 0.56 * ease(progress(time, 13.2, 14.9)))
+  const yaw = time < arrive
+    ? angle(angle(towardIn, towardBed, ease(progress(time, crossing - 0.15, crossing + 0.35))), towardPlayer, ease(progress(time, arrive - 0.45, arrive)))
+    : time < turn
+      ? (reminder ? halfTurnYaw : towardPlayer)
+      : time < 25.25
+        ? angle(reminder ? halfTurnYaw : towardPlayer, towardDoor, ease(progress(time, turn, turn + 0.42)))
+        : angle(towardDoor, towardOut, ease(progress(time, 25.25, 25.75)))
+
+  const paceArrive = (time - entering) * 11
+  const paceStep = Math.max(0, time - 13.2) * 9.5
+  const paceDepart = Math.max(0, time - turn - 0.42) * 11
+  const gainArrive = ease(progress(time, entering, entering + 0.2)) * (1 - ease(progress(time, arrive - 0.32, arrive)))
+  const gainStep = reminder ? ease(progress(time, 13.2, 13.45)) * (1 - ease(progress(time, 14.55, 14.85))) : 0
+  const gainDepart = ease(progress(time, turn + 0.42, turn + 0.66))
+  const strideGain = Math.max(gainArrive, gainStep, gainDepart)
+  const stride = time < arrive
+    ? Math.sin(paceArrive) * gainArrive
+    : time < turn + 0.42
+      ? Math.sin(paceStep) * gainStep * 0.72
+      : Math.sin(paceDepart) * gainDepart
+  const activePace = time < arrive ? paceArrive : time < turn + 0.42 ? paceStep : paceDepart
+  const bob = strideGain * 0.0085 * (1 + Math.cos(2 * activePace))
+
+  // Point 1: Speech-driven mouth/head/gesture envelope locked strictly to real audio durations
+  const lines = reminder ? reminderLines : wakeLines
+  const speech = speechWindow(lines, time)
+  const talking = speech.talking
+  const talk = talking * (0.25 + 0.75 * Math.sin(speech.speechElapsed * 10.5))
+
+  // Point 2: Straighten up naturally right after wake-up tap (8.0..9.0s)
+  const lean = reminder
+    ? 0.05 * (1 - ease(progress(time, 13.0, 14.2)))
+    : 0.40 * ease(progress(time, 5.3, 6.2)) * (1 - ease(progress(time, 7.9, 9.0)))
+  const tap = reminder ? 0 : ease(progress(time, 5.55, 6.35)) * (1 - ease(progress(time, 7.2, 8.0)))
   const close = ease(progress(time, 25.15, 26.15))
-  return { at, yaw, stride, talk, lean, tap, close, hips: reminder && time > 5 && time < 20 }
+  const push = ease(progress(time, entering - 0.05, entering + 0.35)) * (1 - ease(progress(time, entering + 0.55, entering + 0.95)))
+
+  // Point 2: Asymmetric single-hand gestures & pointing toward wardrobe/ensuite at wake_05 (16.3..19.12s)
+  const point = !reminder ? ease(progress(time, 16.35, 16.75)) * (1 - ease(progress(time, 18.6, 19.25))) : 0
+  const wakeRightTalk = !reminder && (speech.activeIndex === 2 || speech.activeIndex === 5) ? talking : 0
+  const wakeLeftTalk = !reminder && speech.activeIndex === 3 ? talking : 0
+  const remRightTalk = reminder && (speech.activeIndex === 0 || speech.activeIndex === 1 || speech.activeIndex === 4 || speech.activeIndex === 5) ? talking : 0
+  const gestureR = wakeRightTalk * 0.9 + remRightTalk * 0.75
+  const gestureL = wakeLeftTalk * 0.9
+
+  const lookBack = ease(progress(time, 24.75, 25.2)) * (1 - ease(progress(time, 25.6, 26.05)))
+  const trackYaw = time >= arrive && time < turn ? Math.max(-0.62, Math.min(0.62, signedDelta(towardPlayer, yaw))) : 0
+  const pointGlance = -0.22 * point
+  const headYaw = trackYaw + pointGlance + lookBack * 0.45
+
+  // Point 3 & 4: Relaxed contrapposto stance & single-hand hip pose during first half of reminder
+  const stance = time >= arrive - 0.25 && time < turn + 0.35 ? (1 - strideGain) : 0
+  const hipsL = reminder && time > 5.0 && time < 13.4
+  const hips = hipsL
+  const footTap = hipsL && talking < 0.15 ? Math.pow(Math.max(0, Math.sin(time * 4.4)), 6) * (0.5 + 0.5 * Math.sin(time * 1.15)) : 0
+  return {
+    at, yaw, stride, bob, talk, talking, lean, tap, close, push,
+    gestureL, gestureR, point, wave: 0, lookBack, headYaw, stance, hips, hipsL, footTap,
+  }
 }
 
 export function reminderLookTarget(state: Opening, player: Player): Vec3 | undefined {
