@@ -109,13 +109,14 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
       playDecodedBuffer(ctx, voiceBuffers[pendingVoice]!)
     }
     // The ruin channel reports the zone the player stands in, which is finer than the phase.
-    const ruin = !titleActive && outsideProtectedRoom
-    const mode = ruin ? 'ruin' : 'morning'
-    if (ambience?.mode !== mode) {
+    // Once the player leaves the bedroom the dedicated ruin bus owns every voice, so this
+    // bedroom bed sleeps instead of stacking a second low drone under it.
+    if (!titleActive && outsideProtectedRoom) { ambience?.stop(); ambience = undefined; return }
+    if (ambience?.mode !== 'morning') {
       ambience?.stop()
-      ambience = { mode, stop: noise(ctx, 2, ruin ? 0.18 : 0.035, ruin ? 180 : 340, 0, true) }
+      ambience = { mode: 'morning', stop: noise(ctx, 2, 0.035, 340, 0, true) }
     }
-    if (!ruin && ctx.currentTime > birdAt) {
+    if (ctx.currentTime > birdAt) {
       const opened = current ? (current.completed & 8) !== 0 : false
       const time = ctx.currentTime + 0.02
       const pitch = 1850 + Math.random() * 500

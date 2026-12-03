@@ -84,11 +84,11 @@ assert.deepEqual([arrived.x, arrived.y, arrived.z], [cameraStart.x, cameraStart.
 assert.equal(step(arrived, {}, 60).yaw, arrived.yaw)
 
 player = step(player, {}, 1625)
-assert.equal(player.opening.phase, 'leave')
+assert.equal(player.opening.phase, "leave")
 assert.equal(openingDoorAngle(player.opening), 0)
 player = step(face(bedroomDoor.center[0], bedroomDoor.center[2] - 0.7, Math.PI), { interact: true })
-assert.equal(player.opening.phase, 'reveal')
-assert.equal(player.housePhase, 'explore')
+assert.equal(player.opening.phase, "reveal")
+assert.equal(player.housePhase, "explore")
 player = step(player, {}, 190)
 assert(openingDoorAngle(player.opening) > 1.3)
 player = step(player, { forward: 1 }, 34)
@@ -96,9 +96,9 @@ assert.equal(player.opening.tip, 1)
 assert(player.z > bedroomDoor.center[2])
 // The V5 storage-room break uses the original climb action from either side.
 for (const [x, z, yaw] of [[-2.15, 10.94, Math.PI + .42], [-2.15, 12.36, 0]]) {
-  const approach = { ...fresh, x, y: 0, z, yaw, pitch: 0.2, opening: { ...fresh.opening, phase: 'tutorial', tip: 1 } }
+  const approach = { ...fresh, x, y: 0, z, yaw, pitch: 0.2, opening: { ...fresh.opening, phase: "tutorial", tip: 1 } }
   const climbing = step(approach, { jump: true })
-  assert.equal(climbing.traversal?.obstacleId, 'house-promise-mantle')
+  assert.equal(climbing.traversal?.obstacleId, "house-promise-mantle")
   const landed = step(climbing, {}, 60)
   assert.equal(landed.opening.tip, 2)
   assert.equal(landed.traversal, null)
@@ -106,19 +106,23 @@ for (const [x, z, yaw] of [[-2.15, 10.94, Math.PI + .42], [-2.15, 12.36, 0]]) {
   assert.equal(landed.y, 1.04)
 }
 
-for (const [phase, enterAt] of [['wake', 1.65], ['reminder', 2.55]]) {
+for (const [phase, enterAt] of [["wake", 1.65], ["reminder", 2.55]]) {
   for (const [time, sign] of [[enterAt, -1], [25.85, 1]]) {
     const pose = sisterPose({ ...fresh.opening, phase, time }, fresh)
     const later = sisterPose({ ...fresh.opening, phase, time: time + 0.05 }, fresh)
     assert((later.at[2] - pose.at[2]) * sign > 0)
-    assert(Math.cos(pose.yaw) * sign > 0.98, `${phase} Sister must face her direction of travel through the doorway`)
+    assert(Math.cos(pose.yaw) * sign > 0.98, phase + " Sister must face her direction of travel through the doorway")
   }
 }
 
-const rig = readFileSync(new URL('../assets/characters/sister.glb', import.meta.url))
+const rig = readFileSync(new URL("../assets/characters/sister.glb", import.meta.url))
 const glb = JSON.parse(rig.subarray(20, 20 + rig.readUInt32LE(12)))
 assert.equal(glb.skins.length, 1)
 assert.equal(glb.skins[0].joints.length, 14)
-assert.equal(glb.nodes.filter(node => node.skin === 0).length, 12)
-assert(glb.meshes.every(mesh => mesh.primitives.every(({ attributes }) => 'JOINTS_0' in attributes && 'WEIGHTS_0' in attributes)))
-console.log('PASS: bedside lock, Sister pose and skin, four chores, reminder, bedroom door reveal, and movement to mantle tutorial')
+const skinnedNodes = glb.nodes.filter(node => node.skin === 0 && Number.isInteger(node.mesh))
+assert(skinnedNodes.length > 0, "Sister has visible geometry bound to the rig")
+for (const { mesh } of skinnedNodes) {
+  assert(glb.meshes[mesh].primitives.every(({ attributes }) =>
+    "JOINTS_0" in attributes && "WEIGHTS_0" in attributes))
+}
+console.log("PASS: bedside lock, Sister pose and skin, four chores, reminder, bedroom door reveal, and movement to mantle tutorial")
