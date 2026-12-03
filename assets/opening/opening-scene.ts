@@ -9,7 +9,7 @@ import { bedroomDoorLocal, bedroomHallFrame, bedroomPoint, bedroomWindowProgress
 import { bedroomCurtains, bedroomDaylight, bedroomExterior, bedroomSash, bedroomSun, curtainHomes, sashHome, windowOpeningFor } from './bedroom.ts'
 
 export const outsideBedroomScenery = 'outside-bedroom'
-export const sisterSceneGuid = '01a236b7-3004-7d13-bc43-ab28ad9879bc'
+export const sisterSceneGuid = '01a23ac0-03c9-7ace-8e70-24bc7b62078b'
 export const sisterActor = 'house-promise-sister'
 const hidden: Vec3 = [0, -50, 0]
 const axisY: Vec3 = [0, 1, 0]
@@ -60,28 +60,62 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
   let lastWreckage: boolean | undefined
   let lastProps = ''
   let lastDoor = -1
+  let seenTutorial = false
+  let stairExitTime = -1
   const place = (entry: { block: Block; entity: EntityHandle }, pos: Vec3, scale = entry.block.size) => {
     world.set(entry.entity, Transform, { pos, scale }).unwrap()
   }
   return (player: Player, elapsed = 0) => {
     const state = player.opening
     if (!state) return
-    const pose = sisterPose(state, player)
+    if (state.phase === 'tutorial') {
+      seenTutorial = true
+      stairExitTime = -1
+    } else if (state.phase === 'explore') {
+      if (seenTutorial) stairExitTime = stairExitTime < 0 ? 0 : stairExitTime + elapsed
+    } else {
+      seenTutorial = false
+      stairExitTime = -1
+    }
+    const pose = sisterPose(state, player, stairExitTime)
     if (pose) {
       // The rigged Sister faces local -Z.
       quat.fromAxisAngle(rotation, axisY, pose.yaw + Math.PI)
-      world.set(actor, Transform, { pos: [pose.at[0], Math.abs(pose.stride) * 0.028, pose.at[2]], quat: Array.from(rotation) }).unwrap()
-      boneRotation('Hips', 0, 0, pose.stride * 0.026)
-      boneRotation('Spine', -pose.lean * 0.7, pose.talk * 0.027)
-      boneRotation('Chest', -pose.lean * 0.3 + 0.014 * Math.sin(state.time * 3))
-      boneRotation('Head', -pose.lean * 0.46 + pose.talk * 0.055, pose.talk * 0.05)
-      const reach = pose.tap * (0.82 + 0.19 * Math.sin(state.time * 17)) + 0.55 * pose.close
+      const stance = pose.stance
+      const breath = Math.sin(state.time * 2.1)
+      const idleTilt = (1 - pose.talking) * 0.032 * Math.sin(state.time * 0.9)
+      world.set(actor, Transform, { pos: [pose.at[0], pose.at[1] + pose.bob - stance * 0.008, pose.at[2]], quat: Array.from(rotation) }).unwrap()
+      boneRotation('Hips', 0, -pose.stride * 0.055 + stance * 0.055, pose.stride * 0.026 + stance * 0.034 + (pose.hips ? 0.02 * Math.sin(state.time * 2.1) : 0))
+      boneRotation('Spine', -pose.lean * 0.65, pose.stride * 0.045 + pose.talk * 0.022 - stance * 0.03, -stance * 0.022)
+      boneRotation('Chest', -pose.lean * 0.25 + 0.015 * breath, -pose.stride * 0.03, pose.wave * 0.04 - stance * 0.014)
+      boneRotation('Head', pose.lean * 0.22 + pose.talk * 0.048 + (pose.hips ? -0.02 : 0), pose.headYaw + pose.talk * 0.038, (pose.hips ? 0.045 * Math.sin(state.time * 1.35) : idleTilt) - pose.wave * 0.06)
+      const rightReach = pose.tap * (0.82 + 0.19 * Math.sin(state.time * 17)) + 0.55 * pose.close + 0.52 * pose.push
+      const rightForearmReach = pose.tap * 0.44 + pose.close * 0.30 + pose.push * 0.26
+      const waveSwing = Math.sin(state.time * 6.5)
       for (const [side, sign] of [['L', -1], ['R', 1]] as const) {
-        boneRotation(`Thigh.${side}`, sign * pose.stride * 0.42)
-        boneRotation(`Shin.${side}`, -Math.max(0, sign * pose.stride) * 0.32)
-        boneRotation(`Foot.${side}`, -sign * pose.stride * 0.13)
-        boneRotation(`UpperArm.${side}`, -sign * pose.stride * 0.31 + (side === 'R' ? reach : 0), 0, pose.hips ? sign * 0.36 : 0)
-        boneRotation(`Forearm.${side}`, pose.hips ? 0.62 : 0.10 + (side === 'R' ? reach * 0.49 : 0), 0, pose.hips ? -sign * 0.82 : 0)
+        const legStancePitch = side === 'L' ? -0.02 * stance : 0.07 * stance
+        const legStanceRoll = side === 'L' ? -0.022 * stance : 0.042 * stance
+        const shinStance = side === 'L' ? -0.03 * stance : -0.14 * stance
+        const footStance = side === 'L' ? 0.02 * stance : 0.06 * stance
+        boneRotation(`Thigh.${side}`, sign * pose.stride * 0.33 + legStancePitch, 0, legStanceRoll)
+        boneRotation(`Shin.${side}`, -Math.max(0, sign * pose.stride) * 0.34 - Math.max(0, -sign * pose.stride) * 0.10 + shinStance)
+        boneRotation(`Foot.${side}`, -sign * pose.stride * 0.10 + footStance + (side === 'R' ? pose.footTap * 0.14 : 0))
+        if (side === 'L' && pose.hipsL) {
+          boneRotation('UpperArm.L', -0.18, 0, -0.48)
+          boneRotation('Forearm.L', 0.42, 0, 1.15)
+        } else if (side === 'L' && pose.point > 0.01) {
+          boneRotation('UpperArm.L', 0.78 * pose.point, -0.24 * pose.point, -0.46 * pose.point)
+          boneRotation('Forearm.L', 0.36 * pose.point, 0, -0.05 * pose.point)
+        } else if (pose.wave > 0 && side === 'R') {
+          boneRotation('UpperArm.R', 1.15 * pose.wave, 0, (0.42 + 0.14 * waveSwing) * pose.wave)
+          boneRotation('Forearm.R', 0.65 * pose.wave, 0, (0.28 * waveSwing) * pose.wave)
+        } else {
+          const gest = side === 'L' ? pose.gestureL : pose.gestureR
+          const armSwing = gest * (0.28 + 0.08 * Math.sin(state.time * 3.1))
+          const forearmLift = gest * (0.35 + 0.10 * Math.sin(state.time * 3.1 + 0.6))
+          boneRotation(`UpperArm.${side}`, -sign * pose.stride * 0.28 + (side === 'R' ? rightReach : 0) + armSwing, 0, sign * (0.04 * stance + gest * 0.10))
+          boneRotation(`Forearm.${side}`, 0.12 + (side === 'R' ? rightForearmReach : 0) + forearmLift, 0, -sign * gest * 0.14)
+        }
       }
     } else if (lastPose) world.set(actor, Transform, { pos: hidden }).unwrap()
     lastPose = Boolean(pose)
