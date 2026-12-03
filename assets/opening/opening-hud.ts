@@ -1,6 +1,7 @@
 import { chores, openingChannel, titleChannel, type openingView } from '../../src/opening.ts'
 import type { Action } from '../../src/key-bindings.ts'
 import { ruinChannel } from '../../src/ruin.ts'
+import { sisterVoiceOggBase64 } from './sister-voice.ogg.base64.ts'
 
 type View = ReturnType<typeof openingView>
 
@@ -28,9 +29,15 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
   let active = false
   let cue = ''
   let voice = -1
+  let pendingVoice = -1
+  let pendingLine = ''
   let birdAt = 0
   let ambience: { stop: () => void; mode: string } | undefined
-  const voices = window.speechSynthesis
+  let decodedContext: AudioContext | undefined
+  let activeSource: AudioBufferSourceNode | undefined
+  let voiceDecodeFailed = false
+  const voiceBuffers: (AudioBuffer | undefined)[] = Array.from({ length: sisterVoiceOggBase64.length })
+  const voices = typeof window !== 'undefined' ? window.speechSynthesis : undefined
   function text(element: HTMLElement, content: string) {
     element.textContent = content
     element.hidden = !content
@@ -97,8 +104,12 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     if (!titleActive && (!active || !current)) return
     const ctx = audioContext()
     if (!ctx || ctx.state !== 'running') return
+    ensureVoiceBuffers(ctx)
+    if (pendingVoice >= 0 && voice === pendingVoice && voiceBuffers[pendingVoice]) {
+      playDecodedBuffer(ctx, voiceBuffers[pendingVoice]!)
+    }
+    // The ruin channel reports the zone the player stands in, which is finer than the phase.
     const ruin = !titleActive && outsideProtectedRoom
-    if (ruin) { ambience?.stop(); ambience = undefined; return }
     const mode = ruin ? 'ruin' : 'morning'
     if (ambience?.mode !== mode) {
       ambience?.stop()
@@ -133,7 +144,56 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     } else if (name === 'cloth') noise(ctx, 1.05, 0.08, 1200)
     else if (name === 'close') noise(ctx, 0.32, 0.16, 280)
   }
-  function speak(line: string) {
+  function stopVoicePlayback() {
+    pendingVoice = -1
+    pendingLine = ''
+    if (activeSource) {
+      try {
+        activeSource.onended = null
+        activeSource.stop()
+      } catch {
+        // Source may already be stopped.
+      }
+      activeSource.disconnect()
+      activeSource = undefined
+    }
+    voices?.cancel()
+  }
+  function playDecodedBuffer(ctx: AudioContext, buffer: AudioBuffer) {
+    stopVoicePlayback()
+    const source = ctx.createBufferSource()
+    const gain = ctx.createGain()
+    gain.gain.value = 0.92
+    source.buffer = buffer
+    source.connect(gain).connect(ctx.destination)
+    source.onended = () => {
+      if (activeSource === source) activeSource = undefined
+      gain.disconnect()
+    }
+    activeSource = source
+    source.start()
+  }
+  function ensureVoiceBuffers(ctx: AudioContext) {
+    if (decodedContext === ctx || voiceDecodeFailed) return
+    decodedContext = ctx
+    sisterVoiceOggBase64.forEach((b64, index) => {
+      const bin = atob(b64)
+      const bytes = new Uint8Array(bin.length)
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+      void ctx.decodeAudioData(bytes.buffer.slice(0)).then(buffer => {
+        voiceBuffers[index] = buffer
+        if (active && pendingVoice === index && voice === index && ctx.state === 'running') {
+          playDecodedBuffer(ctx, buffer)
+        }
+      }).catch(() => {
+        voiceDecodeFailed = true
+        if (active && pendingVoice === index && voice === index && pendingLine) {
+          speakFallback(pendingLine)
+        }
+      })
+    })
+  }
+  function speakFallback(line: string) {
     if (!active || !voices || !line) return
     voices.cancel()
     const choices = voices.getVoices()
@@ -150,6 +210,31 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
   }
   let outsideProtectedRoom = false
   let titleActive = true
+  function speak(voiceIndex: number, line: string) {
+    stopVoicePlayback()
+    if (!active || voiceIndex < 0 || !line) return
+    const ctx = audioContext()
+    if (ctx && !voiceDecodeFailed && voiceIndex < sisterVoiceOggBase64.length) {
+      ensureVoiceBuffers(ctx)
+      const buffer = voiceBuffers[voiceIndex]
+      if (buffer && ctx.state === 'running') {
+        playDecodedBuffer(ctx, buffer)
+        return
+      }
+      pendingVoice = voiceIndex
+      pendingLine = line
+      if (ctx.state !== 'running') {
+        void ctx.resume().then(() => {
+          const ready = voiceBuffers[voiceIndex]
+          if (active && pendingVoice === voiceIndex && voice === voiceIndex && ready) {
+            playDecodedBuffer(ctx, ready)
+          }
+        }).catch(() => {})
+      }
+      return
+    }
+    speakFallback(line)
+  }
   const listener = ({ data }: MessageEvent) => {
     if (data?.channel === titleChannel) {
       // The title card drives the short blackout; the wake take inherits the same fade.
@@ -163,17 +248,21 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     titleActive = false
     current = data.view as View
     active = true
+    const ctx = audioContext()
+    if (ctx) ensureVoiceBuffers(ctx)
     if (cue !== current.cue) sound(current.cue)
     cue = current.cue
-    if (voice !== current.voice && current.voice >= 0) speak(current.line)
-    else if (voice !== current.voice && current.voice < 0) voices?.cancel()
-    voice = current.voice
+    if (voice !== current.voice) {
+      voice = current.voice
+      if (current.voice >= 0) speak(current.voice, current.line)
+      else stopVoicePlayback()
+    }
     render()
     ambienceMode()
   }
   const pause = () => {
     active = false
-    voices?.cancel()
+    stopVoicePlayback()
     ambience?.stop()
     ambience = undefined
   }

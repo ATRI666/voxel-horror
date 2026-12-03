@@ -33,8 +33,8 @@ const parts: readonly (readonly [name: string, finish: keyof typeof finishes, po
   ['thumb', 'knuckle', [.035, .012, .019], [.025, .029, .058]],
 ]
 
-export function flashlightClearance(player: Player, eye: Vec3, forward: Vec3) {
-  const right: Vec3 = [Math.cos(player.yaw), 0, Math.sin(player.yaw)]
+export function flashlightClearance(player: Player, eye: Vec3, forward: Vec3,
+  right: Vec3 = [Math.cos(player.yaw), 0, Math.sin(player.yaw)]) {
   const up: Vec3 = [-right[2]*forward[1], right[2]*forward[0]-right[0]*forward[2], right[0]*forward[1]]
   const xyz = (axis: (i: 0|1|2) => number): Vec3 => [axis(0),axis(1),axis(2)]
   return heldItemClearance(player, eye, parts.map(([, , pos, size]) => ({

@@ -1,5 +1,6 @@
 import { ruinAssets, ruinEntities, ruinRoot } from './ruin-assets.ts'
 import { flashlightBeam, flashlightClearance, flashlightEntities, flashlightGrip, flashlightHidden, flashlightHome, flashlightIntensity, flashlightMaterials } from './flashlight.ts'
+import { advanceViewMotion, baseViewFov, sampleViewMotion, stillView, traversalView } from '../src/view-motion.ts'
 import { bedroomExposure, insideProtectedBedroom, ruinAdaptationSeconds, ruinApertures, ruinChannel, ruinExposure, ruinWeather, ruinZone } from '../src/ruin.ts'
 import { ADVANCE_ANIMATION_PLAYER_SYSTEM, AnimationPlayer, AnimationTargetId, bindAnimationTargets } from '@forgeax/engine/animation'
 import { Skin } from '@forgeax/engine/skinning'
@@ -14,7 +15,7 @@ import type { Plugin } from '@forgeax/engine/plugin'
 import { ANTIALIAS_FXAA, Camera, DirectionalLight, DirectionalShadowFilterValue, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, perspective, PointLight, ShadowParticipation, Skylight, SpotLight, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render'
 import { ChildOf, Name, PROPAGATE_TRANSFORMS_SYSTEM, readPresentationWorldMatrix, sceneEntity, Transform, worldDespawnScene, worldResolveSceneEntity } from '@forgeax/engine/scene'
 import { ok, RenderQueue, type SceneAsset, type SceneEntity } from '@forgeax/engine/types'
-import { crawlAnimationAt, defaultLookSensitivity, houseInteraction, lookSettingsChannel, mantleReachEnd, maxLookSensitivity, minLookSensitivity, standingHeight, startGamePlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
+import { crawlAnimationAt, defaultLookSensitivity, heldItemClearance, houseInteraction, lookSettingsChannel, mantleReachEnd, maxLookSensitivity, minLookSensitivity, standingHeight, startGamePlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
 import { bedroomBlocks, bedroomDecor, bedroomLights, collapseDoor, collapseDoorParked, collapseWindow, exitKey, exitRoofOpening, frontDoor, houseBlocks, houseChannel, houseDecor, openingObstacles, ruinRoofHeight, ruinRoofOpenings, sisterDoor, studyDoor } from '../src/house-blockout.ts'
 import { bedroomDirection, bedroomDoorLocal, bedroomPoint, cutsPlayerControl, openingCamera, openingChannel, openingSpawn, openingProps, openingView, titleCamera, titleChannel, titleCinematicSeconds, titleFade, titleStartChannel, windowLight } from '../src/opening.ts'
 import { bedroomMaterials, bedroomMeshes, bedroomResurfaced, bedroomRoot, bedroomSceneEntities, bedroomSun, bedroomWallCollider } from './opening/bedroom.ts'
@@ -373,7 +374,7 @@ function makeScene(): SceneAsset {
     Name: { value: 'First-person camera' },
     Transform: { pos: [openingSpawn.x, 0.77, openingSpawn.z], quat: Array.from(quat.fromLookAt(quat.create(), [0, 0, 0], [Math.sin(openingSpawn.yaw) * Math.cos(openingSpawn.pitch), -Math.sin(openingSpawn.pitch), -Math.cos(openingSpawn.yaw) * Math.cos(openingSpawn.pitch)], [0, 1, 0])) },
     Camera: {
-      ...perspective({ fov: Math.PI / 2.7, aspect: 16 / 9, near: 0.04, far: 32 }),
+      ...perspective({ fov: baseViewFov, aspect: 16 / 9, near: 0.04, far: 32 }),
       tonemap: TONEMAP_ACES_FILMIC,
       exposure: bedroomExposure,
       antialias: ANTIALIAS_FXAA,
@@ -500,7 +501,8 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
       let keyBindings: KeyBindings = defaultKeyBindings
       let editingKeys = false
       let wasPointerLocked = false
-      let stridePhase = 0
+      let viewMotion = stillView
+      let viewFov = baseViewFov
       let landingTime = Infinity
       let bodyClip: BrotherAction = 'Idle'
       let bodyClipTime = 0
@@ -839,12 +841,24 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
             }),
           }).unwrap()
 
-          if (stepping) stridePhase = (stridePhase + distance * (running ? 4 : 5)) % (2 * Math.PI)
+          const scriptedEye = next.opening && openingCamera(next.opening, next)
+          const regularView = next.housePhase === 'explore' && !scriptedEye && !(next.opening && cutsPlayerControl(next.opening))
+          viewMotion = regularView && !restarting
+            ? advanceViewMotion(viewMotion, dt, distance, !stepping || next.traversal ? 'idle'
+              : running ? 'run' : crawling ? 'crawl' : walkingCrouched ? 'crouch' : 'walk')
+            : stillView
+          const motion = sampleViewMotion(viewMotion, next.crouchProgress, crawling)
+          const fov = regularView ? motion.fov : baseViewFov
+          if (fov !== viewFov) {
+            world.set(camera, Camera, { fov }).unwrap()
+            viewFov = fov
+          }
           const landingWeight = Math.sin(Math.PI * Math.min(1, landingTime / 0.22)) ** 2
-          const bob = airborne || next.traversal ? 0 :
-            (stepping ? Math.abs(Math.sin(stridePhase)) * (running ? 0.008 + 0.010 * runFraming : 0.008) * (1 - next.crouchProgress) : 0)
-              - landingWeight * 0.025
+          const anim = next.traversal && regularView ? traversalView(next.traversal.kind, next.traversal.progress) : motion
+          const movementOffset = regularView && !next.traversal && !airborne
           let aim: Vec3 = [Math.cos(next.pitch) * Math.sin(next.yaw), -Math.sin(next.pitch), -Math.cos(next.pitch) * Math.cos(next.yaw)]
+          let viewForward = aim
+          let viewRight: Vec3 = [Math.cos(next.yaw), 0, Math.sin(next.yaw)]
           if (scareSetup && next.housePhase !== 'explore') {
             // The take owns the camera: no bob, no player look, just the scripted
             // frame with the impact shake folded in.
@@ -858,13 +872,25 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
               pos: frame.eye,
               quat: [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1],
             }).unwrap()
-          } else if (bodyMoved || framingChanged || next.opening?.phase !== player.opening?.phase || next.opening?.active !== player.opening?.active || next.pitch !== player.pitch || Math.abs(bob - cameraBob) > 0.0001 || (next.opening && cutsPlayerControl(next.opening))) {
-            cameraBob = bob
-            const eye = (next.opening && openingCamera(next.opening, next)) ?? cameraEye(next, cameraBob, 0.08 * Math.max(runFraming, crawlFraming))
+          } else {
+            const base = scriptedEye || cameraEye(next, 0, 0.08 * Math.max(runFraming, crawlFraming))
+            const offset: Vec3 = movementOffset
+              ? [viewRight[0]*motion.side, motion.vertical-landingWeight*.025, viewRight[2]*motion.side]
+              : [0,0,0]
+            const safe = movementOffset && (offset[0] || offset[1] || offset[2])
+              ? heldItemClearance(next, base, [{offset, halfSize: [.05,.05,.05]}]) : 1
+            cameraBob = offset[1]*safe
+            const eye: Vec3 = [base[0]+offset[0]*safe,base[1]+cameraBob,base[2]+offset[2]*safe]
+            const pitch = Math.max(-1.55, Math.min(1.55, next.pitch + (regularView ? anim.pitch : 0)))
+            const roll = regularView ? anim.roll : 0
+            viewForward = [Math.cos(pitch)*Math.sin(next.yaw),-Math.sin(pitch),-Math.cos(pitch)*Math.cos(next.yaw)]
+            const up: Vec3 = [-viewRight[2]*viewForward[1], Math.cos(pitch), viewRight[0]*viewForward[1]]
+            const rolledUp: Vec3 = [up[0]*Math.cos(roll)-viewRight[0]*Math.sin(roll), up[1]*Math.cos(roll), up[2]*Math.cos(roll)-viewRight[2]*Math.sin(roll)]
+            viewRight = [viewRight[0]*Math.cos(roll)+up[0]*Math.sin(roll), up[1]*Math.sin(roll), viewRight[2]*Math.cos(roll)+up[2]*Math.sin(roll)]
             const focus: Vec3 = [
-              eye[0] + aim[0], eye[1] + aim[1], eye[2] + aim[2],
+              eye[0] + viewForward[0], eye[1] + viewForward[1], eye[2] + viewForward[2],
             ]
-            const rotation = quat.fromLookAt(quat.create(), eye, focus, [0, 1, 0])
+            const rotation = quat.fromLookAt(quat.create(), eye, focus, rolledUp)
             world.set(camera, Transform, {
               pos: eye,
               quat: [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1],
@@ -874,7 +900,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
             const { pos } = world.get(camera, Transform).unwrap()
             const eye: Vec3 = [pos[0]!, pos[1]!, pos[2]!]
             if (holding) {
-              const safeReach = flashlightClearance(next, eye, aim)
+              const safeReach = flashlightClearance(next, eye, viewForward, viewRight)
               const reach = Math.min(safeReach, gripReach + (1-gripReach)*(1-Math.exp(-16*elapsed)))
               if (!wasHolding || reach !== gripReach) {
                 // Never let the model cross a surface. Recover gently once clear.
