@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
+import { titleCinematicSeconds } from '../src/opening.ts'
 
 /** @param {import('@forgeax/engine/devkit').PlayContext} play */
 export default async function playthrough(play) {
-  const startGame = () => play.page.getByRole('button', { name: '开始游戏', exact: true }).click()
+  const startGame = async () => {
+    await play.page.getByRole('button', { name: '开始游戏', exact: true }).click()
+    await play.advance(titleCinematicSeconds + 0.2)
+  }
   const reloadGame = async () => {
     await play.reload()
     await startGame()

@@ -57,10 +57,39 @@ export function skipTake(opening: Opening): Opening {
   if (opening.phase === 'reminder') return { ...opening, phase: 'leave', time: 0, notice: -1 }
   return opening
 }
+
+/** The dedicated chores key finishes all four bedroom chores at once. */
+export const allChores = (1 << chores.length) - 1
+export const canSkipChores = (opening: Opening) => opening.phase === 'chores' && opening.completed !== allChores
+export function skipChores(opening: Opening): Opening {
+  if (!canSkipChores(opening)) return opening
+  return { ...opening, completed: allChores, active: -1, elapsed: 0, time: 0, notice: -1 }
+}
 const clamp = (value: number) => Math.max(0, Math.min(1, value))
 const mix = (from: number, to: number, t: number) => from + (to - from) * t
 const ease = (t: number) => t * t * (3 - 2 * t)
 const progress = (time: number, start: number, end: number) => clamp((time - start) / (end - start))
+
+export const titleStartChannel = 'voxel-horror/title-start'
+export const titleChannel = 'voxel-horror/title'
+/** Title screen: stand still on the bedroom's open floor and turn on the spot, one turn in 15 s. */
+export const titleSpot: Vec3 = bedroomPoint([-9.6, 0, 7.9])
+export const titleTurnSeconds = 15
+// Start the turn facing the sunlit window so the title opens on the bright wall.
+export const titleStartYaw = Math.PI / 2
+// The camera sits exactly where the first-person eye sits once the game starts.
+export const titleEyeHeight = 1.6
+export const titleFadeSeconds = 1.6
+export const titleHoldSeconds = 3.6
+export const titleCinematicSeconds = titleFadeSeconds + titleHoldSeconds
+export function titleCamera(time: number): { eye: Vec3, yaw: number } {
+  return {
+    eye: [titleSpot[0], titleEyeHeight, titleSpot[2]],
+    yaw: titleStartYaw + (time / titleTurnSeconds) * Math.PI * 2,
+  }
+}
+/** Blackout while the start card plays: -1 means the player has not pressed start yet. */
+export const titleFade = (started: number) => started < 0 ? 0 : clamp(started / titleFadeSeconds)
 
 export function bedroomWindowProgress(state: Opening) {
   if (state.completed & (1 << 3)) return 1
@@ -84,6 +113,7 @@ export function openingTarget(opening: Opening, player: Player) {
 export function advanceOpening(value: Opening, player: Player, input: Controls, delta: number): Opening {
   const state = { ...value, time: value.time + delta }
   const change = (phase: Opening['phase']): Opening => ({ ...state, phase, time: 0 })
+  if (input.chores && canSkipChores(state)) return skipChores(state)
   if (input.skip && skippableTake(state)) return skipTake(state)
   if (state.phase === 'wake' && state.time >= 29) return change('rise')
   if (state.phase === 'rise' && state.time >= 1.2) return change('chores')
@@ -111,27 +141,31 @@ export function advanceOpening(value: Opening, player: Player, input: Controls, 
 export const tutorialSteps = ['移动', '奔跑', '下蹲', '跳跃', '攀爬'] as const
 export const tutorialMantle = 'house-promise-mantle'
 export const tutorialJump = 'house-promise-debris'
-export const mantlePrompt = (player: Player) => player.y > -0.2 && player.x > 3.55 && player.x < 5.45 && player.z > 9.2 && player.z < 11.1
+export const mantlePrompt = (player: Player) => player.y > -.2 && player.y < .9 &&
+  player.x > -2.93 && player.x < -1.36 && player.z > 10.4 && player.z < 12.9
 export function advanceTutorial(state: Opening, previous: Player, player: Player, input: Controls): Opening {
   if (state.phase !== 'tutorial') return state
+  if (previous.traversal?.obstacleId === tutorialMantle && !player.traversal && player.grounded) {
+    return { ...state, tip: 2 }
+  }
+  if (player.x > 1 && player.z > 15.35 && player.z < 16.85 && player.crouchProgress > .80) {
+    return { ...state, tip: tutorialSteps.length, phase: 'explore' }
+  }
   const moved = Math.hypot(player.x - previous.x, player.z - previous.z) > 0.004
   const checks = [
     player.z > bedroomHallFrame[2] && moved,
     player.x > -3.4 && player.x < 0.35 && moved && input.sprint && !input.crouch,
-    player.x > 0.45 && player.x < 1.5 && player.z > 9.05 && player.z < 11.65 && player.crouchProgress > 0.85 && moved,
-    previous.x < 3.28 && player.x >= 3.28 && player.z > 9.05 && player.z < 11.65 && !previous.grounded && !player.traversal,
-    previous.traversal?.kind === 'climb' && !player.traversal && mantlePrompt(player),
   ]
   if (!checks[state.tip]) return state
-  const tip = state.tip + 1
-  return { ...state, tip, phase: tip === tutorialSteps.length ? 'explore' : state.phase }
+  return { ...state, tip: state.tip + 1 }
 }
 
 export function tutorialHint(state: Opening, player: Player) {
   if (state.phase !== 'tutorial') return -1
+  if (mantlePrompt(player)) return 4
   const insideApproach = player.z > 8.96 && player.z < 11.65 && player.y > -0.22
-  const near = [true, player.x > -3.4 && player.x < 0.35, insideApproach && player.x > -1.75 && player.x < 1.5,
-    insideApproach && player.x > 1.4 && player.x < 3.7, mantlePrompt(player)]
+  if (player.z > 12.1 && player.x < 1.05) return 2
+  const near = [true, insideApproach && player.x > -3.4 && player.x < 0.35]
   return near[state.tip] ? state.tip : -1
 }
 
@@ -149,6 +183,10 @@ function walk(from: Vec3, to: Vec3, time: number, start: number, end: number): V
   return [mix(from[0], to[0], p), 0, mix(from[2], to[2], p)]
 }
 
+const heading = (from: Vec3, to: Vec3) => Math.atan2(to[0] - from[0], to[2] - from[2])
+const turnBetween = (from: number, to: number, t: number) =>
+  from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t
+
 export function sisterPose(state: Opening, player: Player) {
   if (state.phase !== 'wake' && state.phase !== 'reminder') return null
   const { time } = state
@@ -156,21 +194,31 @@ export function sisterPose(state: Opening, player: Player) {
   const arrive = reminder ? 4.8 : 5.8
   const destination = reminder ? center : bedside
   const turn = 22
+  const depart = turn + 0.42
+  const exitCrossing = 25.5
   const entering = reminder ? 2 : 1.15
   const crossing = reminder ? 3 : 2.15
   if (time < entering || time >= 26.4) return null
   const at = time < crossing ? walk(hall, threshold, time, entering, crossing) : time < arrive ? walk(threshold, destination, time, crossing, arrive)
-    : time < turn + 0.42 ? destination : time < 25.5 ? walk(destination, threshold, time, turn + 0.42, 25.5)
-      : walk(threshold, hall, time, 25.5, 26.4)
-  const towardDoor = Math.atan2(threshold[0] - destination[0], threshold[2] - destination[2])
-  const towardPlayer = Math.atan2(player.x - at[0], player.z - at[2])
-  const towardBed = Math.atan2(destination[0] - threshold[0], destination[2] - threshold[2])
-  const angle = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
-  const yaw = time < crossing ? bedroomYaw - Math.PI / 2 : time < arrive ? angle(towardBed, towardPlayer, ease(progress(time, arrive - 0.45, arrive)))
-    : angle(towardPlayer, towardDoor, ease(progress(time, turn, turn + 0.42)))
-  const pace = time < arrive ? (time - entering) * 11 : (time - turn - 0.42) * 11
+    : time < depart ? destination : time < exitCrossing ? walk(destination, threshold, time, depart, exitCrossing)
+      : walk(threshold, hall, time, exitCrossing, 26.4)
+  const towardRoom = heading(threshold, destination)
+  const towardPlayer = Math.hypot(player.x - destination[0], player.z - destination[2]) < 0.28
+    ? towardRoom : heading(destination, [player.x, 0, player.z])
+  const towardDoor = heading(destination, threshold)
+  let yaw: number
+  if (time < arrive) {
+    yaw = turnBetween(heading(hall, threshold), towardRoom, ease(progress(time, crossing, crossing + 0.24)))
+  } else if (time < turn) {
+    yaw = turnBetween(towardRoom, towardPlayer, ease(progress(time, arrive, arrive + 0.45)))
+  } else if (time < depart) {
+    yaw = turnBetween(towardPlayer, towardDoor, ease(progress(time, turn, depart)))
+  } else {
+    yaw = turnBetween(towardDoor, heading(threshold, hall), ease(progress(time, exitCrossing - 0.18, exitCrossing + 0.10)))
+  }
+  const pace = time < arrive ? (time - entering) * 11 : (time - depart) * 11
   const strideGain = Math.max(ease(progress(time, entering, entering + 0.2)) * (1 - ease(progress(time, arrive - 0.32, arrive))),
-    ease(progress(time, turn + 0.42, turn + 0.66)))
+    ease(progress(time, depart, depart + 0.24)))
   const stride = Math.sin(pace) * strideGain
   const talk = time >= arrive && time < 22 ? Math.sin(time * 8.5) : 0
   const lean = reminder ? 0.07 : 0.42 * ease(progress(time, 5.3, 6.4)) * (1 - ease(progress(time, 17.8, 19.6)))

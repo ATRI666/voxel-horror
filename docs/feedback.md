@@ -40,3 +40,17 @@ shipped unchanged in the Web ZIP. Keep credentials and private URLs out of it.
 - Expected: The skin resolves the imported joint identity to the bone node.
 - Actual: The runtime warns `same-name sibling` and chooses the first matching node inside the scene.
 - Status: workaround. The game's Sister runtime copy names the mesh node `HeadMesh` and retains the original `Head` bone and skin data.
+
+### 2026-12-03 — Live owner disconnects after backend ready during local ruin review
+
+- ForgeAX 0.5.0, Windows, existing project and managed write sandbox.
+- `dev start` and `dev look` waited during source compilation; after sources settled, dev.log reported ready=true for generation 12.
+- Observed: `dev look` returned `live-unreachable`, cause `read ECONNRESET`; `dev start` returned `live-not-ready` with the same cause; next `dev status` returned `phase: stopped`.
+- Root cause is unconfirmed. Retrying a fresh headless owner after the final build; this is not a rendering acceptance pass.
+
+### 2026-12-03 — Local browser acceptance blocked by workspace loopback access
+
+- Scope: ForgeAX 0.5.0 DevKit and project play in the managed Windows workspace.
+- Production build, type check, project tests and static preview startup succeeded. The workspace cannot connect to its own HTTP listener. The minimal Node listen/connect check and the DevKit endpoint both report `EACCES`.
+- `project play` timed out waiting for the Pack catalog before the first browser frame with `browser-capture-catalog-not-ready`. The static preview starts, but HTTP retrieval from this workspace fails with the same socket access restriction.
+- Status: blocked in this workspace. This is an acceptance-environment failure and does not establish a game rendering failure.

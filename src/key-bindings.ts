@@ -12,6 +12,8 @@ export const defaultKeyBindings = {
   interact: ['KeyE'],
   restart: ['KeyR'],
   skip: ['Enter'],
+  chores: ['KeyG'],
+  flashlight: ['KeyF'],
 } as const
 
 export type Action = keyof typeof defaultKeyBindings
@@ -22,6 +24,8 @@ export const actionNames: Record<Action, string> = {
   forward: '前进', backward: '后退', left: '向左', right: '向右',
   sprint: '疾跑', crouch: '蹲伏', jump: '跳跃／翻越／攀爬', interact: '开门', restart: '返回测试房间',
   skip: '跳过剧情',
+  chores: '跳过全部家务',
+  flashlight: '开关手电筒',
 }
 
 export function canBindKey(code: string) {
@@ -38,6 +42,14 @@ export function readKeyBindings(value: unknown): KeyBindings {
       new Set(keys).size === keys.length) {
       bindings[action] = keys
     }
+  }
+  // Actions added after a player already saved settings get the default key when it is free.
+  for (const action of ['flashlight', 'chores'] as const) {
+    if (raw[action] !== undefined) continue
+    const used = new Set(actions.filter(other => other !== action).flatMap(other => [...bindings[other]]))
+    const candidates = [...defaultKeyBindings[action], ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', letter => `Key${letter}`)]
+    const key = candidates.find(code => !used.has(code))
+    if (key) bindings[action] = [key]
   }
   const allKeys = actions.flatMap(action => [...bindings[action]])
   return new Set(allKeys).size === allKeys.length ? bindings : { ...defaultKeyBindings }

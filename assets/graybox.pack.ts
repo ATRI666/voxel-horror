@@ -1,3 +1,6 @@
+import { ruinAssets, ruinEntities, ruinRoot } from './ruin-assets.ts'
+import { flashlightBeam, flashlightClearance, flashlightEntities, flashlightGrip, flashlightHidden, flashlightHome, flashlightIntensity, flashlightMaterials } from './flashlight.ts'
+import { bedroomExposure, insideProtectedBedroom, ruinAdaptationSeconds, ruinApertures, ruinChannel, ruinExposure, ruinWeather, ruinZone } from '../src/ruin.ts'
 import { ADVANCE_ANIMATION_PLAYER_SYSTEM, AnimationPlayer, AnimationTargetId, bindAnimationTargets } from '@forgeax/engine/animation'
 import { Skin } from '@forgeax/engine/skinning'
 import { Time, Update } from '@forgeax/engine/ecs'
@@ -12,10 +15,11 @@ import { ANTIALIAS_FXAA, Camera, DirectionalLight, DirectionalShadowFilterValue,
 import { ChildOf, Name, PROPAGATE_TRANSFORMS_SYSTEM, readPresentationWorldMatrix, sceneEntity, Transform, worldDespawnScene, worldResolveSceneEntity } from '@forgeax/engine/scene'
 import { ok, RenderQueue, type SceneAsset, type SceneEntity } from '@forgeax/engine/types'
 import { crawlAnimationAt, defaultLookSensitivity, houseInteraction, lookSettingsChannel, mantleReachEnd, maxLookSensitivity, minLookSensitivity, standingHeight, startGamePlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
-import { bedroomBlocks, bedroomDecor, frontDoor, houseBlocks, houseChannel, houseDecor, houseLights, openingObstacles, sisterDoor } from '../src/house-blockout.ts'
-import { bedroomDirection, bedroomDoorLocal, bedroomPoint, cutsPlayerControl, openingCamera, openingChannel, openingSpawn, openingProps, openingView, windowLight } from '../src/opening.ts'
+import { bedroomBlocks, bedroomDecor, bedroomLights, collapseDoor, collapseDoorParked, collapseWindow, exitKey, exitRoofOpening, frontDoor, houseBlocks, houseChannel, houseDecor, openingObstacles, ruinRoofHeight, ruinRoofOpenings, sisterDoor, studyDoor } from '../src/house-blockout.ts'
+import { bedroomDirection, bedroomDoorLocal, bedroomPoint, cutsPlayerControl, openingCamera, openingChannel, openingSpawn, openingProps, openingView, titleCamera, titleChannel, titleCinematicSeconds, titleFade, titleStartChannel, windowLight } from '../src/opening.ts'
 import { bedroomMaterials, bedroomMeshes, bedroomResurfaced, bedroomRoot, bedroomSceneEntities, bedroomSun, bedroomWallCollider } from './opening/bedroom.ts'
 import { openingScene, outsideBedroomScenery, sisterActor, sisterSceneGuid } from './opening/opening-scene.ts'
+import { p1RubbleCore } from './p1-rubble.ts'
 import { doorSwingAt, makeScareSetup, scareCamera, scareChannel, scareDoor, scareOverlay, type Look, type ScareSetup } from '../src/scare.ts'
 import { assetGuid, PACKAGE_IDS } from './shared/asset-refs.ts'
 
@@ -98,24 +102,34 @@ const surfaceMaterialGuid = (block: Block) => {
   return AssetGuid.format(assetGuid(PACKAGE_IDS.materials, key))
 }
 
-type LampTuning = { readonly color?: Vec3, readonly intensity?: number, readonly range?: number, readonly decay?: number }
-const houseLampTuning: Record<string, LampTuning> = {
-  'house-link-light': { color: [0.72, 0.78, 0.94], intensity: 6.5, range: 7 },
-  'house-2f-bedroom-light': { color: [1, 0.80, 0.63], intensity: 3.8, range: 6.2 },
+type LampTuning = { readonly color: Vec3, readonly intensity: number, readonly range: number }
+const bedroomLampTuning: Record<string, LampTuning> = {
   'house-2f-bedroom-bed-light': { color: [1, 0.88, 0.77], intensity: 3.7, range: 6.4 },
   'house-2f-bedroom-wardrobe-light': { color: [1, 0.89, 0.78], intensity: 3.4, range: 5.8 },
   'house-2f-bedroom-ensuite-light': { color: [1, 0.91, 0.78], intensity: 9, range: 5.5 },
-  'house-2f-hall-west-light': { color: [0.95, 0.68, 0.42], intensity: 8.5, range: 7.5 },
-  'house-2f-hall-east-light': { color: [0.76, 0.82, 0.94], intensity: 8, range: 7.5 },
-  'house-2f-study-light': { color: [1, 0.64, 0.32], intensity: 9, range: 8 },
-  'house-stair-light': { color: [0.64, 0.76, 0.92], intensity: 9.5, range: 8.5 },
-  'house-1f-living-light': { color: [1, 0.66, 0.34], intensity: 14, range: 10 },
-  'house-1f-dining-light': { color: [1, 0.7, 0.42], intensity: 13.5, range: 9.5 },
-  'house-1f-kitchen-light': { color: [0.64, 0.82, 0.88], intensity: 11, range: 8.5 },
-  'house-1f-foyer-light': { color: [0.95, 0.66, 0.38], intensity: 8, range: 7.5 },
-  'house-1f-exit-hall-light': { color: [0.86, 0.74, 0.6], intensity: 7, range: 7 },
-  'house-1f-front-door-light': { color: [1, 0.34, 0.18], intensity: 9, range: 6.5 },
 }
+
+const bedroomSkylight = {
+  color: [0.2, 0.25, 0.33], groundColor: [0.08, 0.068, 0.058], intensity: .34, ambientIrradiance: [0, 0, 0],
+} as const
+const ruinSkylight = {
+  color: [.22, .25, .29], groundColor: [.09, .10, .118], intensity: .13, ambientIrradiance: [.020, .023, .027],
+} as const
+const bedroomFillIntensity = 0.3
+const stormWindow = 'house-ruin-storm'
+const outsideLight: readonly (readonly [id: string, pos: Vec3, direction: Vec3, range: number, intensity: number])[] = [
+  ['house-ruin-west-window', [-4.8, 2.34, 10.45], [1, -.43, .02], 6, 2],
+  ['house-ruin-dining-ray', [-3.24, -1.46, 4.33], [.71, -.37, 1], 5.8, 12],
+  ['house-ruin-kitchen-ray', [7.02, -1.43, 4.4], [-.16, -.5, 1], 4.5, 8],
+  ['house-ruin-roof-exit', [(exitRoofOpening.x[0] + exitRoofOpening.x[1]) / 2, exitRoofOpening.top + .39,
+    (exitRoofOpening.z[0] + exitRoofOpening.z[1]) / 2], [.35, -1, 0], 4.8, 8],
+  ...ruinRoofOpenings.map(({ id, x, z }) => [
+    `house-ruin-roof-${id}`, [(x[0] + x[1]) / 2, ruinRoofHeight + .46, (z[0] + z[1]) / 2],
+    id === 'stairs' ? [0, -1, .27] as const : id === 'collapse' ? [-.16, -1, .39] as const : [.22, -1, 0] as const,
+    id === 'stairs' ? 7.8 : id === 'collapse' ? 5.4 : 4.1,
+    id === 'stairs' ? 16 : id === 'collapse' ? 12 : 7,
+  ] as const),
+]
 
 const HERO_MESH_GUIDS = {
   PropBasin: '01a236d9-cefd-7099-9df7-07bf4f70ee7a',
@@ -223,7 +237,11 @@ function box(block: Block, surface: string = block.id.startsWith('house-') ? `ho
     Transform: { pos: block.center, scale: block.size },
     MeshFilter: { assetHandle: guidText(`mesh/${surface}`) },
     MeshRenderer: { materials: [block.id === collarKey ? guidText(`material/${surface}`) : surfaceMaterialGuid(block)] },
-    ShadowParticipation: { cast: block.surface === 'climb' || block.surface === 'vault', receive: true },
+    ShadowParticipation: {
+      cast: block.surface === 'climb' || block.surface === 'vault' || block.id.startsWith('house-ruin-') ||
+        (/^house-(?:1f|2f|stair|scare)-/.test(block.id) && !block.id.startsWith('house-2f-bedroom-') && ['wall', 'floor', 'lintel', 'door'].includes(block.surface)),
+      receive: true,
+    },
   } }
 }
 
@@ -257,18 +275,46 @@ function cameraEye({ x, y, z, yaw, pitch, height }: Player, bob: number, forward
 function makeScene(): SceneAsset {
   const entities: Record<string, SceneEntity> = Object.fromEntries(
     [...houseBlocks, sisterDoor, frontDoor, ...houseDecor, ...openingObstacles]
-      .filter(block => !block.id.startsWith('house-link-') && !block.id.includes('-collider') && !bedroomResurfaced(block.id))
+      .filter(block => block.id !== p1RubbleCore)
+      .filter(block => !block.id.startsWith('house-1f-dining-table') && !block.id.startsWith('house-1f-dining-chair-') && block.id !== 'house-1f-kitchen-counter' && block.id !== 'house-2f-wall-west-end' && block.id !== 'house-1f-wall-north-end' && !block.id.startsWith('house-link-') && !block.id.includes('-collider') && !bedroomResurfaced(block.id))
       .map(block => [block.id, box(block)]),
   )
-  for (const [id, pos, color, intensity] of houseLights) {
-    const tuned = houseLampTuning[id]
-    entities[id] = lamp(id, pos, tuned?.color ?? color, tuned?.intensity ?? intensity, tuned?.range ?? 7.5, tuned?.decay ?? 1.65)
+  for (const [id, pos, color, intensity] of bedroomLights) {
+    const tuned = bedroomLampTuning[id]
+    entities[id] = lamp(id, pos, tuned?.color ?? color, tuned?.intensity ?? intensity, tuned?.range)
+  }
+  // Keep the original wall collider, but open the visual window recess.
+  for (const block of [
+    { id: 'house-ruin-window-left', center: [-4,1.49,9.25], size: [.16,2.98,.5], surface: 'wall' },
+    { id: 'house-ruin-window-right', center: [-4,1.49,14.25], size: [.16,2.98,5.5], surface: 'wall' },
+    { id: 'house-ruin-window-sill', center: [-4,.44,10.5], size: [.16,.88,2], surface: 'wall' },
+    { id: 'house-ruin-window-header', center: [-4,2.79,10.5], size: [.16,.38,2], surface: 'wall' },
+  ] satisfies Block[]) entities[block.id] = box(block)
+  delete entities['house-2f-wall-south-end']
+  entities[studyDoor.id] = box(studyDoor)
+  entities[collapseDoor.id] = { components: { Name: { value: collapseDoor.id }, Transform: { pos: collapseDoor.center } } }
+  for (const door of [sisterDoor, studyDoor, frontDoor]) {
+    const parent = door === frontDoor ? door.id : undefined
+    const handles: Vec3 = door === frontDoor ? [.10, -.03, .37]
+      : [door.center[0] + .36, door.center[1] - .03, door.center[2] + .11]
+    const handle = box({ id: door.id + '-handle', center: handles, size: [.075,.045,.13], surface: 'trim' })
+    entities[door.id + '-handle'] = parent
+      ? { components: { ...handle.components, ChildOf: { parent } } } : handle
+  }
+  for (const [id, center, size, finish] of [
+    ['paper', [.104, .30, .12], [.009, .282, .218], 'paper'],
+    ['tape', [.112, .442, .12], [.012, .042, .094], 'edge'],
+  ] as const) {
+    const mesh = box({ id: 'house-v5-note-' + id, center, size, surface: 'trim' })
+    entities['house-v5-note-' + id] = { components: { ...mesh.components, ChildOf: { parent: frontDoor.id },
+      MeshRenderer: { materials: [guidText('material/ruin-' + finish)] } } }
   }
   entities[outsideBedroomScenery] = { components: { Name: { value: outsideBedroomScenery }, Transform: {} } }
   for (const [id, entity] of Object.entries(entities)) {
     if (id === windowLight || id.startsWith('house-2f-bedroom-')) continue
-    if (id.startsWith('house-')) entities[id] = { components: { ...entity.components, ChildOf: { parent: outsideBedroomScenery } } }
+    if (id.startsWith('house-') && !entity.components.ChildOf) entities[id] = { components: { ...entity.components, ChildOf: { parent: outsideBedroomScenery } } }
   }
+  Object.assign(entities, ruinEntities(guidText))
   Object.assign(entities, bedroomSceneEntities(guidText))
   for (const block of [...bedroomBlocks, ...bedroomDecor, bedroomDoorLocal]) {
     if (block.id === bedroomWallCollider || block.id.includes('-collider') || bedroomResurfaced(block.id)) continue
@@ -297,8 +343,13 @@ function makeScene(): SceneAsset {
     } }
   }
   entities['house-2f-bedroom-lamp-accent'] = lamp('Bedroom bedside accent', bedroomPoint([-12.9, 0.95, 5.95]), [1, 0.74, 0.53], 2.4, 4.1, 1.6)
-  entities['house-1f-living-sofa-accent'] = lamp('Living room sofa accent', [-2.3, -0.65, 14.3], [1, 0.62, 0.3], 8, 7.5, 1.65)
-  entities['house-1f-dining-moon-spill'] = lamp('Dining window moonlight', [-2.6, -1.1, 6.4], [0.44, 0.6, 0.92], 4.5, 5.8, 1.6)
+  for (const [id, pos, direction, range] of [
+    [stormWindow, [collapseWindow.x, 2.08, 17.66], [-.17, -.40, -1], 6.5],
+    ...outsideLight,
+  ] as const) entities[id] = { components: { Name: {value:id}, Transform:{pos}, SpotLight:{
+    direction, color:[.57,.67,.78], intensity:0, range, innerConeDeg:24, outerConeDeg:40,
+    castShadow:false, nearPlane:.08, normalBias:.014,
+  } } }
   entities[sisterActor] = { components: { Name: { value: 'Sister' }, Transform: { pos: [0, -50, 0] } } }
   entities[brotherBodyKey] = { components: {
     Name: { value: 'Brother first-person body' },
@@ -324,14 +375,15 @@ function makeScene(): SceneAsset {
     Camera: {
       ...perspective({ fov: Math.PI / 2.7, aspect: 16 / 9, near: 0.04, far: 32 }),
       tonemap: TONEMAP_ACES_FILMIC,
-      exposure: 1.18,
+      exposure: bedroomExposure,
       antialias: ANTIALIAS_FXAA,
       clearColor: [0.012, 0.016, 0.024, 1],
     },
   } }
+  Object.assign(entities, flashlightEntities(guidText))
   entities.skylight = { components: {
-    Name: { value: 'Night ambient skylight' },
-    Skylight: { color: [0.2, 0.25, 0.33], groundColor: [0.08, 0.068, 0.058], intensity: 0.34 },
+    Name: { value: 'Interior ambient skylight' },
+    Skylight: bedroomSkylight,
   } }
   entities.fog = { components: {
     Name: { value: 'Interior haze' },
@@ -340,7 +392,7 @@ function makeScene(): SceneAsset {
   entities.fill = { components: {
     Name: { value: 'Moonlight directional fill' },
     DirectionalLight: {
-      direction: [-0.65, -0.74, -0.18], color: [0.48, 0.58, 0.8], intensity: 0.3,
+      direction: [-0.65, -0.74, -0.18], color: [0.48, 0.58, 0.8], intensity: bedroomFillIntensity,
       castShadow: true, shadowDistance: 36, shadowFilter: DirectionalShadowFilterValue.pcfSoft,
     },
   } }
@@ -362,11 +414,30 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
       const frontEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, frontDoor.id)).unwrap()
       const brotherBody = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, brotherBodyKey)).unwrap()
       const resolve = (id: string) => worldResolveSceneEntity(world, root, sceneEntity(sceneKey, id)).unwrap()
+      const collapseDoorEntity = resolve(collapseDoor.id)
+      const keyEntity = resolve(exitKey.id)
+      const lightningEntity = resolve('house-v5-lightning')
       const sisterAsset = (await assets.load(assets.parseGuid(config.sisterScene), 'scene')).unwrap()
       yield () => assets.release(sisterAsset).unwrap()
-      const sisterRoot = assets.instantiate(sisterAsset, world, resolve(sisterActor)).unwrap()
+      const sisterEntity = resolve(sisterActor)
+      const sisterRoot = assets.instantiate(sisterAsset, world, sisterEntity).unwrap()
       yield () => worldDespawnScene(world, sisterRoot).unwrap()
       const updateOpeningScene = openingScene(world, resolve, sisterRoot)
+      const bedroomFill = resolve('fill')
+      const bedroomSky = resolve('skylight')
+      const fixedBedroomLights = [...bedroomLights.map(([id]) => id), 'bedroom-desk-lamp', 'house-2f-bedroom-lamp-accent']
+        .filter(id => id !== windowLight)
+        .map(id => {
+          const entity = resolve(id)
+          return { entity, intensity: world.get(entity, PointLight).unwrap().intensity }
+        })
+      const exteriorLights = outsideLight.map(([id, , , , intensity]) => ({ id, entity: resolve(id), intensity }))
+      let lastProtected: boolean | undefined
+      let apertureGroup: readonly string[] | undefined
+      let adaptationTime = 0
+      let weatherTime = 0, weatherSend = 0
+      let weather = { flash: 0, thunder: -1 }
+      const ruinNodes = { root: resolve(ruinRoot), rain: resolve('house-ruin-rain'), storm: resolve(stormWindow) }
       const modelScene = (await assets.load(assets.parseGuid(config.brotherScene), 'scene')).unwrap()
       yield () => assets.release(modelScene).unwrap()
       const modelRoot = assets.instantiate(modelScene, world, brotherBody).unwrap()
@@ -417,6 +488,12 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
       yield () => gameHost.setPointerLockAllowed?.(false)
 
       let player = startGamePlayer()
+      const handFlashlight = resolve(flashlightGrip)
+      const handBeam = resolve(flashlightBeam)
+      let flashlightEnabled = true
+      let holdingFlashlight = false
+      let flashlightLit = false
+      let gripReach = 1
       updateOpeningScene(player)
       let lastOpening = ''
       let lookSensitivity = defaultLookSensitivity
@@ -437,8 +514,22 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
       let lastScarePost = ''
       const port = gameHost.port
       let inputActive = !port
+      // -1 until the title card's start button is pressed; then it counts the blackout.
+      let titleStarted = -1
+      let titleTime = 0
+      let lastTitle = ''
+      const postTitle = (fade: number) => {
+        const encoded = fade.toFixed(3)
+        if (encoded === lastTitle) return
+        lastTitle = encoded
+        port?.postMessage({ channel: titleChannel, fade: fade })
+      }
       let hint = houseInteraction(player)
       const receiveSettings = ({ data }: MessageEvent) => {
+        if (data?.channel === titleStartChannel) {
+          if (titleStarted < 0) titleStarted = 0
+          return
+        }
         if (data?.channel === 'voxel-horror/input-active' && typeof data.active === 'boolean') {
           inputActive = data.active
           if (inputActive) lastOpening = ''
@@ -469,7 +560,26 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           const cameraPos = cameraTransform.pos
           const dx = cameraPos[0] - player.x
           const dz = cameraPos[2] - player.z
+          const sister = world.get(sisterEntity, Transform).unwrap()
           return {
+            sister: {
+              z: sister.pos[2],
+              forwardZ: 2 * ((sister.quat[0] ?? 0) ** 2 + (sister.quat[1] ?? 0) ** 2) - 1,
+            },
+            flashlight: {
+              held: holdingFlashlight, lit: flashlightLit,
+              direction: Array.from(world.get(handBeam, SpotLight).unwrap().direction),
+              intensity: world.get(handBeam, SpotLight).unwrap().intensity,
+              castsShadow: world.get(handBeam, SpotLight).unwrap().castShadow,
+            },
+            ruin: {
+              ...weather, time: weatherTime, zone: ruinZone(player), protected: insideProtectedBedroom(player),
+              skyFill: world.get(bedroomSky, Skylight).unwrap().intensity,
+              ambientIrradiance: Array.from(world.get(bedroomSky, Skylight).unwrap().ambientIrradiance),
+              exposure: world.get(camera, Camera).unwrap().exposure,
+              directionalFill: world.get(bedroomFill, DirectionalLight).unwrap().intensity,
+              exteriorLights: Object.fromEntries(exteriorLights.map(({ id, entity }) => [id, world.get(entity, SpotLight).unwrap().intensity])),
+            },
             ...player, opening: player.opening ?? null, openingView: player.opening ? openingView(player.opening, player) : null, lookSensitivity, bodyY: body.pos[1], bodyHeightScale: body.scale[1],
             keyBindings: Object.fromEntries(actions.map(action => [action, [...keyBindings[action]]])),
             bodyClip, bodyClipTime, bodyPos: Array.from(body.pos),
@@ -494,6 +604,22 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
         before: [ADVANCE_ANIMATION_PLAYER_SYSTEM, PROPAGATE_TRANSFORMS_SYSTEM],
         queries: [],
         fn: () => {
+          // The title card owns the frame until its blackout hands over to the wake take.
+          if (titleStarted < titleCinematicSeconds) {
+            const delta = world.getResource(Time).delta
+            if (titleStarted >= 0) titleStarted = Math.min(titleCinematicSeconds, titleStarted + delta)
+            titleTime += delta
+            const frame = titleCamera(titleTime)
+            const rotation = quat.fromLookAt(quat.create(), frame.eye,
+              [frame.eye[0] + Math.sin(frame.yaw), frame.eye[1], frame.eye[2] - Math.cos(frame.yaw)], [0, 1, 0])
+            world.set(camera, Transform, {
+              pos: frame.eye,
+              quat: [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1],
+            }).unwrap()
+            postTitle(titleFade(titleStarted))
+            if (titleStarted >= titleCinematicSeconds) lastOpening = ''
+            return
+          }
           if (!inputActive || editingKeys) return
           const { keyboard, mouse } = world.getResource<InputSnapshot>(INPUT_SNAPSHOT_RESOURCE_KEY)
           const look = mouse.pointerLocked === wasPointerLocked && (mouse.pointerLocked || mouse.button(1))
@@ -514,7 +640,54 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
             jump: pressed('jump'),
             restart: restarting,
             skip: pressed('skip'),
+            chores: pressed('chores'),
           }, elapsed, lookSensitivity)
+          const protectedRoom = insideProtectedBedroom(next)
+          if (player.housePhase === 'complete' && next.housePhase === 'explore') flashlightEnabled = true
+          const holding = !protectedRoom && next.housePhase === 'explore' && !next.traversal
+          if (holding && pressed('flashlight')) flashlightEnabled = !flashlightEnabled
+          const wasHolding = holdingFlashlight
+          holdingFlashlight = holding
+          const lit = !protectedRoom && flashlightEnabled && (next.housePhase === 'explore' || next.housePhase === 'scare')
+          weatherTime = restarting ? 0 : weatherTime + (protectedRoom ? 0 : elapsed)
+          if (lastProtected !== protectedRoom) {
+            world.set(bedroomSky, Skylight, protectedRoom ? bedroomSkylight : ruinSkylight).unwrap()
+            world.set(bedroomFill, DirectionalLight, { intensity: protectedRoom ? bedroomFillIntensity : 0 }).unwrap()
+            for (const light of fixedBedroomLights) {
+              world.set(light.entity, PointLight, { intensity: protectedRoom ? light.intensity : 0 }).unwrap()
+            }
+            world.set(ruinNodes.root, Transform, { pos: protectedRoom ? [0, -60, 0] : [0, 0, 0] }).unwrap()
+            lastProtected = protectedRoom
+          }
+          const nextAdaptationTime = protectedRoom ? 0 : Math.min(ruinAdaptationSeconds, adaptationTime + elapsed)
+          if (nextAdaptationTime !== adaptationTime) {
+            world.set(camera, Camera, { exposure: ruinExposure(nextAdaptationTime) }).unwrap()
+            adaptationTime = nextAdaptationTime
+          }
+          const apertures = ruinApertures(next)
+          const aperturesChanged = apertures !== apertureGroup
+          if (aperturesChanged) {
+            for (const light of exteriorLights) {
+              const active = apertures.includes(light.id)
+              world.set(light.entity, SpotLight, { intensity: active ? light.intensity : 0, castShadow: active }).unwrap()
+            }
+            apertureGroup = apertures
+          }
+          const previousFlash = weather.flash
+          weather = protectedRoom ? { flash: 0, thunder: -1 } : ruinWeather(next.collapseLightningAge)
+          if (!protectedRoom) {
+            world.set(ruinNodes.rain, Transform, { pos: [0, -(weatherTime * 3.7 % .24), 0] }).unwrap()
+          }
+          if (previousFlash !== weather.flash || aperturesChanged) {
+            const active = apertures.includes(stormWindow)
+            world.set(ruinNodes.storm, SpotLight, { intensity: active ? 1.4 + weather.flash * 43 : 0, castShadow: active }).unwrap()
+            world.set(lightningEntity, Transform, { pos: active && weather.flash > .35 ? [0, 0, 0] : [0, -60, 0] }).unwrap()
+          }
+          weatherSend += elapsed
+          if(weatherSend > .1) {
+            weatherSend = 0
+            port?.postMessage({channel:ruinChannel, zone:ruinZone(next), thunder:weather.thunder, time:weatherTime, x:next.x, z:next.z, yaw:next.yaw, moving:Math.hypot(next.x-player.x,next.z-player.z)>.001})
+          }
           if (next.opening) {
             updateOpeningScene(next, elapsed)
             const view = openingView(next.opening, next)
@@ -525,9 +698,19 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
             }
           }
           const nextHint = houseInteraction(next)
-          if (nextHint !== hint || next.housePhase !== player.housePhase) {
+          if (nextHint !== hint || next.housePhase !== player.housePhase ||
+            next.exitNoteOpen !== player.exitNoteOpen || next.exitNoteRead !== player.exitNoteRead ||
+            next.exitLockAttempts !== player.exitLockAttempts || next.exitKeyTaken !== player.exitKeyTaken) {
             hint = nextHint
-            port?.postMessage({ channel: houseChannel, hint, phase: next.housePhase })
+            port?.postMessage({ channel: houseChannel, hint, phase: next.housePhase, noteOpen: next.exitNoteOpen,
+              noteRead: next.exitNoteRead, locked: next.exitLockAttempts !== player.exitLockAttempts, keyTaken: next.exitKeyTaken })
+          }
+          if (next.collapseDoorOpen !== player.collapseDoorOpen) {
+            world.set(collapseDoorEntity, Transform, { pos: next.collapseDoorOpen ? collapseDoorParked.center : collapseDoor.center,
+              quat: next.collapseDoorOpen ? Y90 : [0, 0, 0, 1] }).unwrap()
+          }
+          if (next.exitKeyTaken !== player.exitKeyTaken) {
+            world.set(keyEntity, Transform, { pos: next.exitKeyTaken ? [0, -60, 0] : [0, 0, 0] }).unwrap()
           }
           if (next.housePhase !== player.housePhase && next.housePhase === 'scare') {
             // Freeze the frame the take starts with: the lens stays put for the
@@ -539,7 +722,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           if (next.housePhase !== 'explore' && scareSetup) {
             const time = next.scareTime
             // Swing the leaf toward the corridor, so the opening is readable.
-            const swing = -doorSwingAt(time)
+            const swing = doorSwingAt(time)
             const half = scareDoor.leafWidth / 2
             // Rotate the leaf's own centre around the hinge on the north jamb.
             world.set(frontEntity, Transform, {
@@ -661,11 +844,15 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           const bob = airborne || next.traversal ? 0 :
             (stepping ? Math.abs(Math.sin(stridePhase)) * (running ? 0.008 + 0.010 * runFraming : 0.008) * (1 - next.crouchProgress) : 0)
               - landingWeight * 0.025
+          let aim: Vec3 = [Math.cos(next.pitch) * Math.sin(next.yaw), -Math.sin(next.pitch), -Math.cos(next.pitch) * Math.cos(next.yaw)]
           if (scareSetup && next.housePhase !== 'explore') {
             // The take owns the camera: no bob, no player look, just the scripted
             // frame with the impact shake folded in.
             cameraBob = 0
             const frame = scareCamera(scareSetup, scareFrom ?? { yaw: next.yaw, pitch: next.pitch }, next.scareTime)
+            const [dx, dy, dz] = frame.focus.map((point, i) => point - frame.eye[i]!) as [number, number, number]
+            const length = Math.hypot(dx, dy, dz) || 1
+            aim = [dx / length, dy / length, dz / length]
             const rotation = quat.fromLookAt(quat.create(), frame.eye, frame.focus, frame.up)
             world.set(camera, Transform, {
               pos: frame.eye,
@@ -675,9 +862,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
             cameraBob = bob
             const eye = (next.opening && openingCamera(next.opening, next)) ?? cameraEye(next, cameraBob, 0.08 * Math.max(runFraming, crawlFraming))
             const focus: Vec3 = [
-              eye[0] + Math.cos(next.pitch) * Math.sin(next.yaw),
-              eye[1] - Math.sin(next.pitch),
-              eye[2] - Math.cos(next.pitch) * Math.cos(next.yaw),
+              eye[0] + aim[0], eye[1] + aim[1], eye[2] + aim[2],
             ]
             const rotation = quat.fromLookAt(quat.create(), eye, focus, [0, 1, 0])
             world.set(camera, Transform, {
@@ -685,6 +870,33 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
               quat: [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1],
             }).unwrap()
           }
+          if (holding || lit) {
+            const { pos } = world.get(camera, Transform).unwrap()
+            const eye: Vec3 = [pos[0]!, pos[1]!, pos[2]!]
+            if (holding) {
+              const safeReach = flashlightClearance(next, eye, aim)
+              const reach = Math.min(safeReach, gripReach + (1-gripReach)*(1-Math.exp(-16*elapsed)))
+              if (!wasHolding || reach !== gripReach) {
+                // Never let the model cross a surface. Recover gently once clear.
+                const gripPos: Vec3 = reach < .29 ? flashlightHidden
+                  : [flashlightHome[0]*reach, flashlightHome[1]*reach, flashlightHome[2]*reach]
+                const scale = reach < .29 ? 1 : reach
+                world.set(handFlashlight, Transform, { pos: gripPos, scale: [scale,scale,scale] }).unwrap()
+                gripReach = reach
+              }
+            }
+            if (lit) world.set(handBeam, Transform, { pos: eye }).unwrap()
+          }
+          if (!holding && wasHolding) {
+            world.set(handFlashlight, Transform, { pos: flashlightHidden, scale: [1,1,1] }).unwrap()
+            gripReach = 1
+          }
+          if (lit) {
+            world.set(handBeam, SpotLight, { direction: aim, intensity: flashlightIntensity, castShadow: true }).unwrap()
+          } else if (flashlightLit) {
+            world.set(handBeam, SpotLight, { intensity: 0, castShadow: false }).unwrap()
+          }
+          flashlightLit = lit
           player = next
         },
       }).unwrap()
@@ -716,6 +928,8 @@ export default definePack({
     ] as const)
     return ok({
       ...Object.fromEntries(geometry),
+      ...ruinAssets(guid),
+      ...flashlightMaterials(),
       ...bedroomMaterials(),
       ...bedroomMeshes(guid),
       [headShadowMaterial]: Materials.standard({
@@ -740,5 +954,4 @@ export default definePack({
     })
   },
 })
-
 

@@ -10,6 +10,7 @@ import { bindBrowserGameInput } from './browser-game-input.ts'
 import { houseChannel } from '../src/house-blockout.ts'
 import { scareChannel, scareShape, type ScareOverlay } from '../src/scare.ts'
 import { rushScareAudioBase64 } from './scare/rush-scare.wav.base64.ts'
+import { installRuinAudio } from './ruin-audio.ts'
 import { silhouetteMarkup } from './scare/silhouette.ts'
 
 const packageId = definePackageId('3121aef7-7698-4fe8-a18c-2ae4cd913304')
@@ -26,7 +27,9 @@ export const guide: Plugin = {
       const guide = document.createElement('div')
       guide.style.cssText = 'position:absolute;inset:0;pointer-events:none;user-select:none;color:#f2ece2;font:500 14px/1.5 system-ui,sans-serif'
       const panel = document.createElement('section')
-      panel.style.cssText = 'position:absolute;left:20px;bottom:20px;max-width:calc(100% - 40px);box-sizing:border-box;padding:10px 14px;background:#111a21e8;border:1px solid #a5bcc15c;border-radius:6px'
+      panel.hidden = true
+      panel.setAttribute('aria-label', '设置')
+      panel.style.cssText = 'position:absolute;left:20px;bottom:20px;max-width:calc(100% - 40px);box-sizing:border-box;padding:10px 14px;background:#111a21e8;border:1px solid #a5bcc15c;border-radius:6px;pointer-events:auto;z-index:4'
       const controls = document.createElement('div')
       const look = document.createElement('div')
       look.style.opacity = '0.8'
@@ -71,7 +74,7 @@ export const guide: Plugin = {
         const movement = (['forward', 'left', 'backward', 'right'] as const).map(labels).join(' ')
         renderHouse()
         openingHud.render()
-        controls.textContent = `${movement} 移动 · ${labels('sprint')} 疾跑 · ${labels('crouch')} 蹲伏 · ${labels('jump')} 跳跃／翻越／攀爬 · ${labels('interact')} 开门`
+        controls.textContent = `${movement} 移动 · ${labels('sprint')} 疾跑 · ${labels('crouch')} 蹲伏 · ${labels('jump')} 跳跃／翻越／攀爬 · ${labels('interact')} 开门 · ${labels('flashlight')} 手电筒`
       }
       const sendKeys = () => port?.postMessage({ channel: keyBindingsChannel, bindings, editing: !keyPanel.hidden })
       const saveKeys = () => {
@@ -215,13 +218,38 @@ export const guide: Plugin = {
       scareLayer.append(doorVoid, figure, swallow)
       let houseHint: unknown
       let housePhase: unknown
+      const note = document.createElement('section')
+      note.setAttribute('role', 'dialog')
+      note.setAttribute('aria-label', '妹妹贴在门上的纸条')
+      note.hidden = true
+      note.style.cssText = 'position:absolute;inset:0;align-content:center;justify-items:center;background:#0c0d10ce;pointer-events:none'
+      const paper = document.createElement('div')
+      paper.style.cssText = 'position:relative;width:min(84vw,460px);box-sizing:border-box;padding:36px 36px 24px;background:#eadcbb;color:#4c3d2c;box-shadow:0 8px 35px #000b;transform:rotate(-1deg);font:clamp(19px,3vw,29px)/1.75 "KaiTi","STKaiti","Microsoft YaHei",serif;white-space:pre-line'
+      paper.textContent = '哥哥：\n钥匙放在杂物间了。\n不要又忘记了哦！'
+      const tape = document.createElement('div')
+      tape.style.cssText = 'position:absolute;top:-10px;left:38%;width:24%;height:22px;background:#ae936679;transform:rotate(-4deg)'
+      const heart = document.createElement('span')
+      heart.textContent = '♡'
+      heart.style.cssText = 'display:block;text-align:right;color:#98635c;font-size:36px;line-height:1'
+      const dismissNote = document.createElement('div')
+      dismissNote.style.cssText = 'margin-top:22px;text-align:center;font-size:14px;color:#e5dbcc'
+      paper.append(tape, heart)
+      note.append(paper, dismissNote)
       const renderHouse = () => {
         const hints = {
           link: `${labels('interact')} 打开住宅测试入口`,
-          locked: '妹妹的房门锁着',
+          locked: '门前的废墟挡住了去路',
+          'collapse-open': `${labels('interact')} 打开房门`,
+          'collapse-close': `${labels('interact')} 关上房门`,
+          'try-lock': `${labels('interact')} 检查入户门`,
+          'no-key': '门锁住了，去一楼杂物间找钥匙',
+          note: `门锁住了 · ${labels('interact')} 阅读纸条`,
+          key: `${labels('interact')} 拾取入户门钥匙`,
           finish: `${labels('interact')} 打开入户门`,
         }
-        hint.textContent = houseHint === 'link' || houseHint === 'locked' || houseHint === 'finish' ? hints[houseHint] : ''
+        hint.textContent = note.hidden && typeof houseHint === 'string' && Object.hasOwn(hints, houseHint)
+          ? hints[houseHint as keyof typeof hints] : ''
+        dismissNote.textContent = `去一楼杂物间找钥匙 · ${labels('interact')} 收起纸条`
         blackout.hidden = housePhase !== 'blackout' && housePhase !== 'complete'
         blackout.textContent = housePhase === 'complete' ? `住宅白盒体验结束 · 按 ${labels('restart')} 返回测试房间` : ''
       }
@@ -229,6 +257,7 @@ export const guide: Plugin = {
         if (data?.channel !== houseChannel) return
         houseHint = data.hint
         housePhase = data.phase
+        note.hidden = data.noteOpen !== true
         renderHouse()
       }
       // Decode during the first input gesture so the rush never waits on media playback.
@@ -303,12 +332,13 @@ export const guide: Plugin = {
       port?.start()
       yield () => port?.removeEventListener('message', receiveHouse)
       panel.append(keyPanel, controls, look, settings, keySettings, adjustment)
-      guide.append(panel, crosshair, hint, scareLayer, blackout)
+      guide.append(panel, crosshair, hint, note, scareLayer, blackout)
       const openingHud = installOpeningHud(guide, controls, crosshair, port, labels, () => audio)
       yield openingHud.dispose
+      yield installRuinAudio(port, () => audio)
       root.append(guide)
       yield () => guide.remove()
-      yield bindBrowserGameInput(guide, port)
+      yield bindBrowserGameInput(guide, port, panel)
       const unsubscribe = ctx.gameHost?.controlMode?.subscribe(update)
       if (unsubscribe) yield unsubscribe
       update()
@@ -330,4 +360,3 @@ export default definePack({
     },
   }),
 })
-
