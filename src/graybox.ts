@@ -1,4 +1,4 @@
-import { bedroomCollisionBlocks, frontDoor, houseBlocks, houseEntrance, lowerFloor, openingObstacles, sisterDoor, stairHeight } from './house-blockout.ts'
+import { bedroomCollisionBlocks, collapseDoor, collapseDoorParked, exitKey, frontDoor, houseBlocks, houseEntrance, lowerFloor, openingObstacles, sisterDoor, stairHeight, studyDoor } from './house-blockout.ts'
 import { advanceOpening, advanceTutorial, bedroomDoor, cutsPlayerControl, doorReleased, openingPlayerReady, openingSpawn, reminderLookTarget, startOpening, tutorialMantle, type Opening } from './opening.ts'
 import { scarePhaseAt, scareTriggerDistance, type Look } from './scare.ts'
 
@@ -8,7 +8,7 @@ type TraversalKind = 'vault' | 'climb'
 export const mantleReachEnd = 0.24
 const mantleLiftEnd = 0.66
 type Traversal = {
-  kind: TraversalKind, progress: number,
+  kind: TraversalKind, progress: number, obstacleId: string,
   fromX: number, fromZ: number, gripX: number, gripZ: number, toX: number, toZ: number, base: number, top: number,
 }
 const traversalFaces = [
@@ -87,6 +87,8 @@ export type Player = {
   grounded: boolean, steppedOff: boolean, traversal: Traversal | null,
   jumpBuffer: number, opening?: Opening,
   houseLinkOpen: boolean, housePhase: HousePhase, scareTime: number,
+  collapseDoorOpen: boolean, exitKeyTaken: boolean, exitNoteOpen: boolean, exitNoteRead: boolean,
+  exitLockAttempts: number, collapseLightningAge: number | null,
   /** Where the camera pointed the instant the take grabbed it. */
   scareFrom: Look | null,
 }
@@ -96,11 +98,13 @@ export const startPlayer = (): Player => ({
   grounded: true, steppedOff: false, traversal: null,
   jumpBuffer: 0,
   houseLinkOpen: false, housePhase: 'explore', scareTime: 0, scareFrom: null,
+  collapseDoorOpen: false, exitKeyTaken: false, exitNoteOpen: false, exitNoteRead: false,
+  exitLockAttempts: 0, collapseLightningAge: null,
 })
 export const startGamePlayer = (): Player => ({ ...startPlayer(), ...openingSpawn, opening: startOpening() })
 export type Controls = {
   side: number, forward: number, lookX: number, lookY: number,
-  sprint: boolean, crouch: boolean, interact: boolean, jump: boolean, restart?: boolean, skip?: boolean,
+  sprint: boolean, crouch: boolean, interact: boolean, jump: boolean, restart?: boolean, skip?: boolean, chores?: boolean,
 }
 
 function overlaps(block: Block, x: number, y: number, z: number, height: number, toX: number, toZ: number) {
@@ -111,16 +115,50 @@ function overlaps(block: Block, x: number, y: number, z: number, height: number,
   return cy - blockHeight / 2 < y + height && cy + blockHeight / 2 > y + 1e-7 && dx * dx + dz * dz < radius * radius
 }
 
+function somePlayerSolid(player: Player, hit: (block: Block) => boolean) {
+  return (player.opening ? houseCollisionBlocks : blocks).some(hit) ||
+    (!player.opening && ((!player.doorOpen && hit(door)) ||
+      (!player.houseLinkOpen && hit(houseEntrance)))) ||
+    (player.housePhase === 'explore' && hit(frontDoor)) ||
+    (player.opening !== undefined && (doorReleased(player.opening)
+      ? openingObstacles.some(hit)
+      : hit(bedroomDoor))) ||
+    hit(sisterDoor) || hit(studyDoor) ||
+    hit(player.collapseDoorOpen ? collapseDoorParked : collapseDoor)
+}
+
 // The optional endpoint sweeps along a single horizontal axis.
 function blocked(x: number, y: number, z: number, height: number, player: Player, toX = x, toZ = z) {
-  return (player.opening ? houseCollisionBlocks : blocks).some(block => overlaps(block, x, y, z, height, toX, toZ)) ||
-    (!player.opening && ((!player.doorOpen && overlaps(door, x, y, z, height, toX, toZ)) ||
-      (!player.houseLinkOpen && overlaps(houseEntrance, x, y, z, height, toX, toZ)))) ||
-    (player.housePhase === 'explore' && overlaps(frontDoor, x, y, z, height, toX, toZ)) ||
-    (player.opening !== undefined && (doorReleased(player.opening)
-      ? openingObstacles.some(block => overlaps(block, x, y, z, height, toX, toZ))
-      : overlaps(bedroomDoor, x, y, z, height, toX, toZ))) ||
-    overlaps(sisterDoor, x, y, z, height, toX, toZ)
+  return somePlayerSolid(player, block => overlaps(block, x, y, z, height, toX, toZ))
+}
+
+export function heldItemClearance(player: Player, origin: Vec3,
+  probes: readonly { offset: Vec3, halfSize: Vec3 }[]) {
+  let clearance = 1
+  const reach = Math.max(0, ...probes.map(({offset,halfSize}) => Math.max(
+    Math.abs(offset[0])+halfSize[0], Math.abs(offset[1])+halfSize[1], Math.abs(offset[2])+halfSize[2]))) + .012
+  somePlayerSolid(player, block => {
+    // Skip geometry outside the swept viewmodel's reach.
+    if (block.center.some((value, axis) => Math.abs(value - origin[axis]!) > block.size[axis]! / 2 + reach)) return false
+    for (const { offset, halfSize } of probes) {
+      let entry = 0, exit = clearance
+      for (let axis = 0; axis < 3 && entry <= exit; axis++) {
+        const slop = block.size[axis]! / 2 + halfSize[axis]! + .012
+        const relative = block.center[axis]! - origin[axis]!
+        const delta = offset[axis]!
+        if (Math.abs(delta) < 1e-8) {
+          if (Math.abs(relative) > slop) exit = -1
+          continue
+        }
+        const a = (relative - slop) / delta, b = (relative + slop) / delta
+        entry = Math.max(entry, Math.min(a,b))
+        exit = Math.min(exit, Math.max(a,b))
+      }
+      if (entry <= exit) clearance = Math.max(0, entry - .005)
+    }
+    return clearance === 0
+  })
+  return clearance
 }
 
 export function crawlAnimationAt(player: Player) {
@@ -151,7 +189,7 @@ function aboveStairs(y: number, surface: number | undefined) {
 
 function mantleReady(player: Player) {
   const opening = player.opening
-  return !opening || opening.phase === 'explore' || (opening.phase === 'tutorial' && opening.tip === 4)
+  return !opening || opening.phase === 'explore' || opening.phase === 'tutorial'
 }
 
 function startTraversal(player: Player, only?: string, kindOnly?: TraversalKind): Traversal | null {
@@ -169,7 +207,8 @@ function startTraversal(player: Player, only?: string, kindOnly?: TraversalKind)
     const crossY = top + (kind === 'vault' ? 0.06 : 0)
     const landingY = kind === 'vault' ? base : top
     for (const { axis, across, axisIndex, acrossIndex, sign } of traversalFaces) {
-      if (forward[axis] * sign > -0.85) continue
+      const requiredAlignment = obstacle.id === tutorialMantle ? 0.65 : 0.85
+      if (forward[axis] * sign > -requiredAlignment) continue
       const center = obstacle.center[axisIndex]
       const halfWidth = obstacle.size[axisIndex] / 2
       const distance = (player[axis] - center) * sign - halfWidth
@@ -186,7 +225,7 @@ function startTraversal(player: Player, only?: string, kindOnly?: TraversalKind)
         if (blocked(player.x, base, player.z, standingHeight, player, grip.x, grip.z)) continue
       }
       nearest = distance
-      target = { kind, progress: 0, fromX: player.x, fromZ: player.z,
+      target = { kind, progress: 0, obstacleId: obstacle.id, fromX: player.x, fromZ: player.z,
         gripX: grip.x, gripZ: grip.z, toX: landing.x, toZ: landing.z, base, top }
     }
   }
@@ -246,8 +285,19 @@ function nearFrontDoor(player: Player) {
 export function houseInteraction(player: Player) {
   if (player.housePhase !== 'explore') return null
   if (!player.opening && !player.houseLinkOpen && facingDoor(player, houseEntrance)) return 'link'
-  if (facingDoor(player, sisterDoor)) return 'locked'
-  if (facingDoor(player, frontDoor)) return 'finish'
+  if (facingDoor(player, sisterDoor) || facingDoor(player, studyDoor)) return 'locked'
+  if (!player.collapseDoorOpen && facingDoor(player, collapseDoor) &&
+    !overlaps(collapseDoorParked, player.x, player.y, player.z, player.height, player.x, player.z)) return 'collapse-open'
+  if (player.collapseDoorOpen && facingDoor(player, collapseDoor)) {
+    if (!overlaps(collapseDoor, player.x, player.y, player.z, player.height, player.x, player.z)) return 'collapse-close'
+  }
+  if (player.opening && !player.exitKeyTaken && player.y < lowerFloor + .1 &&
+    facingDoor(player, { ...exitKey, size: [.5, .5, .5] })) return 'key'
+  if (facingDoor(player, frontDoor)) {
+    if (!player.opening) return 'finish'
+    if (!player.exitNoteRead && (player.exitLockAttempts > 0 || player.exitKeyTaken)) return 'note'
+    return player.exitKeyTaken ? 'finish' : player.exitNoteRead ? 'no-key' : 'try-lock'
+  }
   return null
 }
 
@@ -264,6 +314,8 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
     const scareTime = previous.scareTime + delta
     return { ...previous, scareTime, housePhase: scarePhaseAt(scareTime) }
   }
+  if (previous.exitNoteOpen) return input.interact || input.skip
+    ? { ...previous, exitNoteOpen: false, exitNoteRead: true } : previous
   const lookScale = Math.hypot(input.lookX, input.lookY) <= maxMouseDelta ? radiansPerPixel * sensitivity / 100 : 0
   const lookX = lookScale ? input.lookX * lookScale : 0
   const lookY = lookScale ? input.lookY * lookScale : 0
@@ -272,6 +324,7 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
     yaw: (previous.yaw + lookX) % (2 * Math.PI),
     pitch: Math.max(-1.45, Math.min(maxLookDown, previous.pitch + lookY)),
   }
+  if (player.collapseLightningAge !== null) player.collapseLightningAge = Math.min(3, player.collapseLightningAge + delta)
   if (previous.opening) {
     const current = previous.opening
     player.opening = advanceOpening(current, player, input, delta)
@@ -300,6 +353,11 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
     const interaction = houseInteraction(player)
     if (interaction === 'link') player.houseLinkOpen = true
     if (interaction === 'finish') return grabCamera(player)
+    if (interaction === 'collapse-open') player.collapseDoorOpen = true
+    if (interaction === 'collapse-close') player.collapseDoorOpen = false
+    if (interaction === 'key') player.exitKeyTaken = true
+    if (interaction === 'try-lock' || interaction === 'no-key') player.exitLockAttempts++
+    if (interaction === 'note') return { ...player, exitNoteOpen: true, jumpBuffer: 0 }
   }
   if (player.traversal) {
     const moving = advanceTraversal(player, player.traversal, delta)
@@ -396,7 +454,11 @@ export function updatePlayer(previous: Player, input: Controls, elapsed: number,
     player.steppedOff = false
   }
   // Walking up to the door is enough: the take locks the camera on its own.
-  if (nearFrontDoor(player)) return grabCamera(player)
+  if (!player.opening && nearFrontDoor(player)) return grabCamera(player)
+  if (player.opening && doorReleased(player.opening) && player.collapseLightningAge === null &&
+    player.x >= 1.75 && player.x <= 3.90 && player.z >= 15.39 && player.z <= 17 && player.y >= -.05 && player.y < 1.04) {
+    player.collapseLightningAge = 0
+  }
   if (player.opening) player.opening = advanceTutorial(player.opening, previous, player, input)
   return player
 }

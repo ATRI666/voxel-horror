@@ -14,3 +14,7 @@ artifacts/
 .codebuddy/
 .cursor/
 .workbuddy/
+
+# 本地备份与参考素材（不入库）
+.backup/
+outlast1-reference/

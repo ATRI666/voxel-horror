@@ -58,10 +58,39 @@ export function skipTake(opening: Opening): Opening {
   if (opening.phase === 'reminder') return { ...opening, phase: 'leave', time: 0, notice: -1 }
   return opening
 }
+
+/** The dedicated chores key finishes all four bedroom chores at once. */
+export const allChores = (1 << chores.length) - 1
+export const canSkipChores = (opening: Opening) => opening.phase === 'chores' && opening.completed !== allChores
+export function skipChores(opening: Opening): Opening {
+  if (!canSkipChores(opening)) return opening
+  return { ...opening, completed: allChores, active: -1, elapsed: 0, time: 0, notice: -1 }
+}
 const clamp = (value: number) => Math.max(0, Math.min(1, value))
 const mix = (from: number, to: number, t: number) => from + (to - from) * t
 const ease = (t: number) => t * t * (3 - 2 * t)
 const progress = (time: number, start: number, end: number) => clamp((time - start) / (end - start))
+
+export const titleStartChannel = 'voxel-horror/title-start'
+export const titleChannel = 'voxel-horror/title'
+/** Title screen: stand still on the bedroom's open floor and turn on the spot, one turn in 15 s. */
+export const titleSpot: Vec3 = bedroomPoint([-9.6, 0, 7.9])
+export const titleTurnSeconds = 15
+// Start the turn facing the sunlit window so the title opens on the bright wall.
+export const titleStartYaw = Math.PI / 2
+// The camera sits exactly where the first-person eye sits once the game starts.
+export const titleEyeHeight = 1.6
+export const titleFadeSeconds = 1.6
+export const titleHoldSeconds = 3.6
+export const titleCinematicSeconds = titleFadeSeconds + titleHoldSeconds
+export function titleCamera(time: number): { eye: Vec3, yaw: number } {
+  return {
+    eye: [titleSpot[0], titleEyeHeight, titleSpot[2]],
+    yaw: titleStartYaw + (time / titleTurnSeconds) * Math.PI * 2,
+  }
+}
+/** Blackout while the start card plays: -1 means the player has not pressed start yet. */
+export const titleFade = (started: number) => started < 0 ? 0 : clamp(started / titleFadeSeconds)
 
 export function bedroomWindowProgress(state: Opening) {
   if (state.completed & (1 << 3)) return 1
@@ -85,6 +114,7 @@ export function openingTarget(opening: Opening, player: Player) {
 export function advanceOpening(value: Opening, player: Player, input: Controls, delta: number): Opening {
   const state = { ...value, time: value.time + delta }
   const change = (phase: Opening['phase']): Opening => ({ ...state, phase, time: 0 })
+  if (input.chores && canSkipChores(state)) return skipChores(state)
   if (input.skip && skippableTake(state)) return skipTake(state)
   if (state.phase === 'wake' && state.time >= 29) return change('rise')
   if (state.phase === 'rise' && state.time >= 1.2) return change('chores')
@@ -112,27 +142,31 @@ export function advanceOpening(value: Opening, player: Player, input: Controls, 
 export const tutorialSteps = ['移动', '奔跑', '下蹲', '跳跃', '攀爬'] as const
 export const tutorialMantle = 'house-promise-mantle'
 export const tutorialJump = 'house-promise-debris'
-export const mantlePrompt = (player: Player) => player.y > -0.2 && player.x > 3.55 && player.x < 5.45 && player.z > 9.2 && player.z < 11.1
+export const mantlePrompt = (player: Player) => player.y > -.2 && player.y < .9 &&
+  player.x > -2.93 && player.x < -1.36 && player.z > 10.4 && player.z < 12.9
 export function advanceTutorial(state: Opening, previous: Player, player: Player, input: Controls): Opening {
   if (state.phase !== 'tutorial') return state
+  if (previous.traversal?.obstacleId === tutorialMantle && !player.traversal && player.grounded) {
+    return { ...state, tip: 2 }
+  }
+  if (player.x > 1 && player.z > 15.35 && player.z < 16.85 && player.crouchProgress > .80) {
+    return { ...state, tip: tutorialSteps.length, phase: 'explore' }
+  }
   const moved = Math.hypot(player.x - previous.x, player.z - previous.z) > 0.004
   const checks = [
     player.z > bedroomHallFrame[2] && moved,
     player.x > -3.4 && player.x < 0.35 && moved && input.sprint && !input.crouch,
-    player.x > 0.45 && player.x < 1.5 && player.z > 9.05 && player.z < 11.65 && player.crouchProgress > 0.85 && moved,
-    previous.x < 3.28 && player.x >= 3.28 && player.z > 9.05 && player.z < 11.65 && !previous.grounded && !player.traversal,
-    previous.traversal?.kind === 'climb' && !player.traversal && mantlePrompt(player),
   ]
   if (!checks[state.tip]) return state
-  const tip = state.tip + 1
-  return { ...state, tip, phase: tip === tutorialSteps.length ? 'explore' : state.phase }
+  return { ...state, tip: state.tip + 1 }
 }
 
 export function tutorialHint(state: Opening, player: Player) {
   if (state.phase !== 'tutorial') return -1
+  if (mantlePrompt(player)) return 4
   const insideApproach = player.z > 8.96 && player.z < 11.65 && player.y > -0.22
-  const near = [true, player.x > -3.4 && player.x < 0.35, insideApproach && player.x > -1.75 && player.x < 1.5,
-    insideApproach && player.x > 1.4 && player.x < 3.7, mantlePrompt(player)]
+  if (player.z > 12.1 && player.x < 1.05) return 2
+  const near = [true, insideApproach && player.x > -3.4 && player.x < 0.35]
   return near[state.tip] ? state.tip : -1
 }
 
@@ -208,6 +242,8 @@ export function sisterPose(state: Opening, player: Player, exploreElapsed = -1) 
   const destination = reminder ? center : bedside
   const sideStepSpot: Vec3 = [mix(center[0], threshold[0], 0.30), 0, mix(center[2], threshold[2], 0.30)]
   const turn = 22
+  const depart = turn + 0.42
+  const exitCrossing = 25.5
   const entering = reminder ? 2 : 1.15
   const crossing = reminder ? 3 : 2.15
   if (time < entering || time >= 26.4) return null

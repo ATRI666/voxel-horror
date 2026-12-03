@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="737" height="595" viewBox="0 0 737 595">
+<rect width="737" height="595" fill="#f4eee1"/>
+<g font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#332b23">
+<text x="64" y="44" font-size="26" font-weight="bold">一楼钥匙杂物间 · 俯视布局</text>
+<text x="432.73999999999995" y="80" text-anchor="middle" font-size="16">原入口</text>
+<polygon points="64,94 663.4599999999999,94 663.4599999999999,385.4900000000002 549.13,385.4900000000002 549.13,534.8400000000001 64,534.8400000000001" fill="#dfd2b8" stroke="#594938" stroke-width="4"/>
+<line x1="358.58" x2="506.9" y1="94" y2="94" stroke="#f4eee1" stroke-width="8"/>
+<rect x="213.35000000000002" y="192.88000000000008" width="81.36999999999996" height="233.80999999999995" rx="4" fill="#735640"/><text x="254.035" y="313.7850000000001" fill="#faf0da" font-size="15" text-anchor="middle" transform="rotate(90 254.035 309.7850000000001)">中央货架</text><rect x="387.41999999999996" y="192.88000000000008" width="80.34" height="233.80999999999995" rx="4" fill="#735640"/><text x="427.59" y="313.7850000000001" fill="#faf0da" font-size="15" text-anchor="middle" transform="rotate(90 427.59 309.7850000000001)">中央货架</text><rect x="75.32999999999994" y="138.28999999999996" width="45.32000000000004" height="311.06000000000034" rx="4" fill="#735640"/><text x="97.98999999999997" y="297.82000000000016" fill="#faf0da" font-size="15" text-anchor="middle" transform="rotate(90 97.98999999999997 293.82000000000016)">贴墙货架</text><rect x="561.49" y="185.67000000000007" width="89.61" height="189.51999999999998" rx="4" fill="#735640"/><text x="606.295" y="284.43000000000006" fill="#faf0da" font-size="15" text-anchor="middle" transform="rotate(90 606.295 280.43000000000006)">铁柜与箱堆</text><rect x="279.27" y="498.78999999999996" width="123.59999999999997" height="25.75" rx="4" fill="#735640"/><text x="341.06999999999994" y="515.665" fill="#faf0da" font-size="15" text-anchor="middle" >钥匙桌</text>
+<g stroke="#32736b" fill="none" stroke-width="4" stroke-dasharray="7 5">
+<path d="M 167,147.55999999999995 L 167,461.71000000000004"/><path d="M 341.07,147.55999999999995 L 341.07,461.71000000000004"/><path d="M 503.80999999999995,147.55999999999995 L 503.80999999999995,461.71000000000004"/>
+<path d="M 167,147.55999999999995 L 503.80999999999995,147.55999999999995 M 167,461.71000000000004 L 503.80999999999995,461.71000000000004 M 432.73999999999995,94 L 432.73999999999995,147.55999999999995"/>
+</g>
+<circle cx="341.07" cy="502.03000000000014" r="5" fill="#edc75c"/>
+<text x="64" y="567" font-size="15">绿色虚线为可走路线。布局由工程中的房间和家具坐标绘制。</text>
+</g></svg>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { bedroomDoorLocal, bedroomHallFrame, bedroomYaw } from '../src/opening.ts'
+import { bedroomDoorLocal, bedroomHallFrame, bedroomYaw, titleCinematicSeconds } from '../src/opening.ts'
 
 export default async function bedroomPlaythrough(play) {
   const options = { read: 'voxel-horror.player', timeoutMs: 14000 }
@@ -10,7 +10,10 @@ export default async function bedroomPlaythrough(play) {
     return { ...pose, x: bedroomDoorLocal.center[0] + pose.z - bedroomHallFrame[2],
       z: bedroomDoorLocal.center[2] + bedroomHallFrame[0] - pose.x, yaw: pose.yaw - bedroomYaw }
   }
-  const start = () => play.page.getByRole('button', { name: '开始游戏', exact: true }).click()
+  const start = async () => {
+    await play.page.getByRole('button', { name: '开始游戏', exact: true }).click()
+    await play.advance(titleCinematicSeconds + 0.2)
+  }
   const move = async (key, remaining) => {
     await play.page.keyboard.down(key)
     try {
@@ -171,23 +174,25 @@ export default async function bedroomPlaythrough(play) {
     await play.screenshot('bedroom-corridor-after-one-door')
   })
 
-  await play.step('Complete the existing movement tutorial in the corridor', async () => {
+  // The V5 ruin replaces the old flat corridor run with the real route: sprint,
+  // climb the storage opening, drop in, then crawl out through the low passage.
+  await play.step('Complete the movement tutorial on the ruin route', async () => {
     const hold = (keys, until) => play.keyboard.hold(keys, until, options)
+    const drive = async (yaw, until, crouch = false) => {
+      await look(yaw - bedroomYaw)
+      await hold(crouch ? ['ControlLeft', 'KeyW'] : 'KeyW', until)
+    }
     await look(0)
     await hold(['ShiftLeft', 'KeyW'], s => s.x > -0.42)
     assert.equal((await worldState()).opening.tip, 2)
-    await hold(['ControlLeft', 'KeyW'], s => s.x > 1.72)
-    assert.equal((await worldState()).opening.tip, 3)
-    await hold('KeyW', s => s.x > 1.98)
-    await play.waitFor(s => s.crouchProgress === 0, options)
-    await play.page.keyboard.down('w')
-    try {
-      await play.keyboard.press('Space')
-      await play.waitFor(s => s.opening.tip === 4, options)
-    } finally { await play.page.keyboard.up('w') }
-    await hold('KeyW', s => s.x > 3.9 && s.grounded)
+    await drive(-Math.PI / 2, s => s.x < -2.13)
+    await drive(Math.PI, s => s.z > 10.87)
     await play.keyboard.press('Space')
-    await play.waitFor(s => s.traversal?.kind === 'climb', options)
+    await play.waitFor(s => s.traversal?.obstacleId === 'house-promise-mantle', options)
+    await play.waitFor(s => !s.traversal && s.grounded && s.y === 1.04, options)
+    await drive(Math.PI, s => s.z > 16.05)
+    await drive(Math.PI / 2, s => s.x > .16)
+    await drive(Math.PI / 2, s => s.x > 1.45 && s.crouchProgress > .8, true)
     await play.waitFor(s => s.opening.phase === 'explore', options)
     await play.screenshot('bedroom-corridor-tutorial-complete')
   })

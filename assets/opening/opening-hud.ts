@@ -1,5 +1,6 @@
-import { chores, openingChannel, type openingView } from '../../src/opening.ts'
+import { chores, openingChannel, titleChannel, type openingView } from '../../src/opening.ts'
 import type { Action } from '../../src/key-bindings.ts'
+import { ruinChannel } from '../../src/ruin.ts'
 import { sisterVoiceOggBase64 } from './sister-voice.ogg.base64.ts'
 
 type View = ReturnType<typeof openingView>
@@ -48,12 +49,14 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     fade.style.opacity = String(current.fade)
     controls.hidden = !outdoors || phase === 'tutorial'
     crosshair.style.visibility = ['wake', 'rise', 'reminder', 'reveal'].includes(phase) ? 'hidden' : ''
-    text(objective, phase === 'chores' ? ['准备出门', ...chores.map(({ name }, index) => `${completed & (1 << index) ? '✓' : '□'} ${name}`)].join('\n')
-      : phase === 'leave' ? '下楼寻找妹妹' : phase === 'tutorial' ? '探索废墟，寻找离开的道路' : '')
+    const choreLines = chores.map(({ name }, index) => `${completed & (1 << index) ? '✓' : '□'} ${name}`)
+    if (phase === 'chores' && completed !== (1 << chores.length) - 1) choreLines.push(`按 ${labels('chores')} 跳过全部家务`)
+    text(objective, phase === 'chores' ? ['准备出门', ...choreLines].join('\n')
+      : phase === 'leave' ? '下楼寻找妹妹' : phase === 'tutorial' ? `探索废墟，寻找离开的道路\n${labels('flashlight')} 开关手电筒` : '')
     text(subtitle, line ? `妹妹　${line}` : '')
     const hints = [`${['forward', 'left', 'backward', 'right'].map(key => labels(key as Action)).join('　')} 移动`,
       `按住 ${labels('sprint')} 奔跑`, `按 ${labels('crouch')} 下蹲，穿过横梁`, `在地面木条附近按 ${labels('jump')} 跳过碎石`,
-      `靠近断墙，按 ${labels('jump')} 攀爬`]
+      `面对储物间的破口，按 ${labels('jump')} 攀爬`]
     text(action, task >= 0 ? `${chores[task]!.name}中…` : target === 'door' ? `按 ${labels('interact')} 打开房门`
       : typeof target === 'number' ? `按 ${labels('interact')} ${chores[target]!.name}`
         : skippable ? `按 ${labels('skip')} 跳过这段` : hints[tip] ?? '')
@@ -98,21 +101,23 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     bird.stop(time + 0.19)
   }
   function ambienceMode() {
-    if (!active || !current) return
+    if (!titleActive && (!active || !current)) return
     const ctx = audioContext()
     if (!ctx || ctx.state !== 'running') return
     ensureVoiceBuffers(ctx)
     if (pendingVoice >= 0 && voice === pendingVoice && voiceBuffers[pendingVoice]) {
       playDecodedBuffer(ctx, voiceBuffers[pendingVoice]!)
     }
-    const ruin = ['reveal', 'tutorial', 'explore'].includes(current.phase)
-    const mode = ruin ? 'ruin' : 'morning'
-    if (ambience?.mode !== mode) {
+    // The ruin channel reports the zone the player stands in, which is finer than the phase.
+    // Once the player leaves the bedroom the dedicated ruin bus owns every voice, so this
+    // bedroom bed sleeps instead of stacking a second low drone under it.
+    if (!titleActive && outsideProtectedRoom) { ambience?.stop(); ambience = undefined; return }
+    if (ambience?.mode !== 'morning') {
       ambience?.stop()
-      ambience = { mode, stop: noise(ctx, 2, ruin ? 0.18 : 0.035, ruin ? 180 : 340, 0, true) }
+      ambience = { mode: 'morning', stop: noise(ctx, 2, 0.035, 340, 0, true) }
     }
-    if (!ruin && ctx.currentTime > birdAt) {
-      const opened = (current.completed & 8) !== 0
+    if (ctx.currentTime > birdAt) {
+      const opened = current ? (current.completed & 8) !== 0 : false
       const time = ctx.currentTime + 0.02
       const pitch = 1850 + Math.random() * 500
       for (const delay of [0, 0.21, 0.43]) chirp(ctx, time + delay, pitch + delay * 500, opened ? 0.028 : 0.014)
@@ -204,6 +209,8 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     speech.volume = 0.75
     voices.speak(speech)
   }
+  let outsideProtectedRoom = false
+  let titleActive = true
   function speak(voiceIndex: number, line: string) {
     stopVoicePlayback()
     if (!active || voiceIndex < 0 || !line) return
@@ -230,7 +237,16 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     speakFallback(line)
   }
   const listener = ({ data }: MessageEvent) => {
+    if (data?.channel === titleChannel) {
+      // The title card drives the short blackout; the wake take inherits the same fade.
+      fade.style.opacity = String(data.fade)
+      // Bedroom ambience runs behind the title card too, as soon as audio is unlocked.
+      if (titleActive) ambienceMode()
+      return
+    }
+    if (data?.channel === ruinChannel) { outsideProtectedRoom = data.zone !== 'bedroom'; ambienceMode(); return }
     if (data?.channel !== openingChannel) return
+    titleActive = false
     current = data.view as View
     active = true
     const ctx = audioContext()

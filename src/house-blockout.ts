@@ -1,26 +1,43 @@
 import type { Block, Vec3 } from './graybox.ts'
 import { bedroomDoorLocal, bedroomHallFrame, bedroomPoint, openingProps, tutorialJump, tutorialMantle, windowLight } from './opening.ts'
+import { p2StorageColliders } from './p2-storage.ts'
+import { storageFurniture, storageRear, storageRecessWall, storageWest } from './lower-storage.ts'
 
 export const houseChannel = 'voxel-horror/house'
 export const lowerFloor = -3.16
+export const ruinWindows = [
+  { id: 'dining', left: -3.4, right: -1.8 },
+  { id: 'kitchen', left: 6.18, right: 7.53 },
+] as const
 const ceiling = 2.98
 const wall = 0.16
 const upperHallNorth = bedroomHallFrame[2]
 const upperHallSouth = upperHallNorth + wall + (10.8 - upperHallNorth - wall) * 1.5
-const upperHallCenter = (upperHallNorth + upperHallSouth) / 2
 const studyWest = 3.5
 const studyNorth = 2.75
 const originalStudyArea = (8 - studyWest - wall) * (upperHallNorth - 5 - wall)
 const studyEast = studyWest + wall + originalStudyArea * 2.5 / (upperHallNorth - studyNorth - wall)
-const exitCorridorStart = 8
-const exitCorridorEnd = 16
-const exitCenterZ = 9.35
-const exitHallWidth = 2.55
+const exitCorridorStart = .10
+const exitCorridorEnd = 9.65
+const exitCenterZ = 21.15
+const exitHallWidth = 1.7
 const exitDoorWidth = 1.1
 
 export const houseEntrance = { id: 'house-link-door', center: [-1.65, 1.08, 3.5], size: [1.28, 2.16, wall], surface: 'door' } as const satisfies Block
 export const sisterDoor = { id: 'house-2f-sister-door', center: [1.99, 1.08, upperHallNorth], size: [0.98, 2.16, wall], surface: 'door' } as const satisfies Block
-export const frontDoor = { id: 'house-1f-front-door', center: [exitCorridorEnd, lowerFloor + 1.08, exitCenterZ], size: [wall, 2.16, exitDoorWidth], surface: 'door' } as const satisfies Block
+export const studyDoor = { id: 'house-2f-study-door', center: [6.35, 1.08, upperHallNorth], size: [1.2, 2.16, wall], surface: 'door' } as const satisfies Block
+export const collapseDoor = { id: 'house-2f-collapse-door', center: [4.73, 1.08, upperHallSouth], size: [1.1, 2.16, wall], surface: 'door' } as const satisfies Block
+export const collapseDoorParked = { ...collapseDoor, center: [5.28, 1.08, upperHallSouth + .55], size: [.16, 2.16, 1.1] } as const satisfies Block
+export const frontDoor = { id: 'house-1f-front-door', center: [exitCorridorStart, lowerFloor + 1.08, exitCenterZ], size: [wall, 2.16, exitDoorWidth], surface: 'door' } as const satisfies Block
+export const exitKey = { id: 'house-1f-exit-key', center: [-3.03, lowerFloor + .806, 21.48], size: [.22, .04, .12], surface: 'trim' } as const satisfies Block
+export const collapseWindows = [
+  { left: 1.79, right: 2.68, sill: .94, top: 2.20 },
+  { left: 2.95, right: 3.87, sill: .94, top: 2.20 },
+  { left: 4.16, right: 5.12, sill: .94, top: 2.20 },
+] as const
+export const collapseWindow = { ...collapseWindows[1], x: 3.41, z: 17 } as const
+export const crawlOpening = { x: .60, z: [15.35, 16.85], height: 1.25 } as const
+export const collapseApproach = { x: [1.55, 1.85], z: [15.38, 16.10], height: 1.55 } as const
 
 export const stairs = { left: 5.5, right: 8, opening: 10.8, slopeStart: 11.12, end: 15.6, landingEnd: 16, steps: 14 }
 
@@ -68,6 +85,24 @@ function floor(id: string, x: Range, y: number, z: Range) {
   volume(id, x, [y - 0.18, y], z, 'floor')
 }
 
+export const ruinRoofHeight = 3.16
+export const ruinRoofOpenings = [
+  { id: 'corridor', x: [-3.74, -1.88], z: [9.72, 11.16] },
+  { id: 'collapse', x: [1.03, 3.86], z: [12.02, 15.38] },
+  { id: 'stairs', x: [6.20, 7.30], z: [12.85, 14.05] },
+] as const
+
+function ruinRoof() {
+  let left = -4
+  for (const { id, x, z } of ruinRoofOpenings) {
+    floor(`house-ruin-ceiling-${id}-side`, [left, x[0]], ruinRoofHeight, [upperHallNorth, 17])
+    floor(`house-ruin-ceiling-${id}-north`, x, ruinRoofHeight, [upperHallNorth, z[0]])
+    floor(`house-ruin-ceiling-${id}-south`, x, ruinRoofHeight, [z[1], 17])
+    left = x[1]
+  }
+  floor('house-ruin-ceiling-east-edge', [left, 8], ruinRoofHeight, [upperHallNorth, 17])
+}
+
 function furniture(id: string, x: Range, y: number, height: number, z: Range, surface: Block['surface'] = 'furniture') {
   volume(id, x, [y, y + height], z, surface)
 }
@@ -77,6 +112,20 @@ function window(id: string, x: Range, z: number, base: number) {
   volume(`${id}-pane`, [x[0] + 0.08, x[1] - 0.08], [base + 1.36, base + 2.16], [z + 0.111, z + 0.13], 'window', houseDecor)
 }
 
+// Keep the north wall collider continuous while giving the rendered windows real openings.
+function lowerWindowWall() {
+  let left = -4
+  for (const window of ruinWindows) {
+    const depth = [5 - wall / 2, 5 + wall / 2] as const
+    const heights = [lowerFloor + 1.28, lowerFloor + 2.24] as const
+    volume(`house-ruin-${window.id}-wall-pier`, [left, window.left], [lowerFloor, lowerFloor + ceiling], depth, 'wall', houseDecor)
+    volume(`house-ruin-${window.id}-wall-below`, [window.left, window.right], [lowerFloor, heights[0]], depth, 'wall', houseDecor)
+    volume(`house-ruin-${window.id}-wall-above`, [window.left, window.right], [heights[1], lowerFloor + ceiling], depth, 'wall', houseDecor)
+    left = window.right
+  }
+  volume('house-ruin-kitchen-wall-edge', [left, 8], [lowerFloor, lowerFloor + ceiling], [5 - wall / 2, 5 + wall / 2], 'wall', houseDecor)
+}
+
 floor('house-link-floor', [-2.4, -0.9], 0, [3.45, 5.12])
 for (const x of [-2.36, -0.94]) partition(`house-link-wall-${x < -2 ? 'left' : 'right'}`, 'x', x, [3.5, 5], 0)
 volume('house-link-ceiling', [-2.44, -0.86], [2.28, 2.46], [3.5, 5], 'floor')
@@ -84,15 +133,24 @@ volume('house-link-ceiling', [-2.44, -0.86], [2.28, 2.46], [3.5, 5], 'floor')
 floor('house-2f-deck', [-4, stairs.left], 0, [upperHallNorth, 17])
 floor('house-2f-east-deck', [stairs.left, 8], 0, [upperHallNorth, stairs.opening])
 floor('house-2f-stair-back-deck', [stairs.left, 8], 0, [stairs.end, 17])
-floor('house-2f-ceiling', [-4, 8], 3.16, [upperHallNorth, 17])
+ruinRoof()
 floor('house-2f-study-mid-deck', [studyWest, stairs.right], 0, [5, upperHallNorth])
 floor('house-2f-study-mid-ceiling', [studyWest, stairs.right], 3.16, [5, upperHallNorth])
 partition('house-2f-wall-south', 'z', 17, [-4, 8], 0)
+// Keep the outer wall's fall protection continuous across the broken panes.
+let collapseWallStart = -4
+for (const [i, aperture] of collapseWindows.entries()) {
+  const depth = [16.92, 17.08] as const
+  volume(`house-ruin-collapse-pier-${i}`, [collapseWallStart, aperture.left], [0, ceiling], depth, 'wall', houseDecor)
+  volume(`house-ruin-collapse-sill-${i}`, [aperture.left, aperture.right], [0, aperture.sill], depth, 'wall', houseDecor)
+  volume(`house-ruin-collapse-header-${i}`, [aperture.left, aperture.right], [aperture.top, ceiling], depth, 'wall', houseDecor)
+  collapseWallStart = aperture.right
+}
+volume('house-ruin-collapse-end', [collapseWallStart, 8], [0, ceiling], [16.92, 17.08], 'wall', houseDecor)
 partition('house-2f-wall-west', 'x', -4, [9, 17], 0)
-volume(tutorialJump, [2.83, 3.19], [0, 0.24], [9.06, 11.64], 'fixture', openingObstacles)
-volume(tutorialMantle, [4.55, 5.45], [0, 1.04], [9.08, 11.62], 'climb', openingObstacles)
-volume('house-promise-hall-jump-board', [1.96, 2.04], [0.001, 0.009], [9.42, 11.22], 'lintel', houseDecor)
-volume('house-promise-hall-mantle-edge', [4.54, 4.57], [0.985, 1.037], [9.12, 11.57], 'lintel', houseDecor)
+volume(tutorialJump, [.24, .55], [0, .22], [9.08, 11.56], 'fixture', openingObstacles)
+volume(tutorialMantle, [-2.93, -1.36], [0, 1.04], [11.28, 12.04], 'climb', openingObstacles)
+volume('house-promise-hall-mantle-edge', [-2.91, -1.38], [.98, 1.037], [11.27, 11.30], 'lintel', houseDecor)
 volume('house-promise-hall-debris', [-3.8, -2.77], [0, 0.1], [9.28, 10.25], 'dark', houseDecor)
 volume('house-promise-hall-rubble-a', [-2.93, -2.42], [0.07, 0.35], [9.28, 9.60], 'fixture', houseDecor)
 volume('house-promise-hall-rubble-b', [-2.95, -2.53], [0, 0.19], [9.7, 10.20], 'trim', houseDecor)
@@ -127,12 +185,33 @@ partition('house-2f-study-divider', 'x', studyWest, [studyNorth, upperHallNorth]
 partition('house-2f-study-north', 'z', studyNorth, [studyWest, studyEast], 0)
 partition('house-2f-study-east', 'x', studyEast, [studyNorth, upperHallNorth], 0)
 partition('house-2f-hall-north', 'z', upperHallNorth, [1.46, studyEast], 0, [[1.5, 2.48], [5.75, 6.95]])
-partition('house-2f-hall-south', 'z', upperHallSouth, [-4, stairs.left], 0, [[-2.55, -1.45]])
-partition('house-2f-bathroom-east', 'x', 0, [upperHallSouth, 17], 0)
+partition('house-2f-hall-south', 'z', upperHallSouth, [-4, stairs.left], 0, [[-2.93, -1.36], [4.18, 5.28]])
+// The high opening has room for a standing player on the mantle shelf.
+const storageLintel = houseBlocks.find(b => b.id === 'house-2f-hall-south-header-0')!
+storageLintel.center = [storageLintel.center[0], 2.92, storageLintel.center[2]]
+storageLintel.size = [storageLintel.size[0], .12, storageLintel.size[2]]
+partition('house-2f-storage-east', 'x', crawlOpening.x, [upperHallSouth, 17], 0, [crawlOpening.z])
+volume('house-2f-crouch-passage', [.49, .86], [crawlOpening.height, ceiling], crawlOpening.z, 'lintel')
+houseBlocks.push(...p2StorageColliders)
 partition('house-2f-stair-guard', 'x', stairs.left, [stairs.opening, 17], 0)
 partition('house-2f-stair-end', 'z', stairs.end, [stairs.left, 8], 0)
-volume('house-2f-bathroom-board', [-2.55, -1.45], [0, 2.16], [upperHallSouth - 0.07, upperHallSouth + 0.07], 'trim')
-volume('house-2f-crouch-passage', [0.48, 1.36], [1.17, ceiling], [upperHallNorth + wall / 2, upperHallSouth - wall / 2], 'lintel')
+partition('house-2f-sister-west', 'x', 1.46, [5.7, upperHallNorth], 0)
+partition('house-2f-sister-north', 'z', 5.7, [1.46, studyWest], 0)
+floor('house-2f-sister-floor', [1.46, studyWest], 0, [5.7, upperHallNorth])
+floor('house-2f-sister-ceiling', [1.46, studyWest], ruinRoofHeight, [5.7, upperHallNorth])
+volume('house-2f-hall-rubble-core', [.94, 3.43], [0, ceiling], [upperHallNorth, upperHallSouth], 'dark')
+// Stepped, collision-only bounds follow the pile's footprint.
+volume('house-2f-collapse-west-collider', [.69, 1.48], [0, ceiling], [upperHallSouth + .08, 15.43], 'dark')
+volume('house-2f-collapse-rubble-collider', [1.48, 3.22], [0, ceiling], [upperHallSouth + .08, 15.58], 'dark')
+volume('house-2f-collapse-east-collider', [3.22, 4.0], [0, ceiling], [upperHallSouth + .08, 15.37], 'dark')
+volume('house-2f-collapse-approach-collider', collapseApproach.x, [0, collapseApproach.height], collapseApproach.z, 'dark')
+for (const [id, door] of [['sister', sisterDoor], ['study', studyDoor]] as const) {
+  const [x, , z] = door.center
+  for (const offset of [-door.size[0] / 2, door.size[0] / 2]) {
+    volume(`house-2f-${id}-jamb-${offset < 0 ? 'left' : 'right'}`, [x + offset - .055, x + offset + .055], [0, 2.18], [z - .09, z + .13], 'trim', houseDecor)
+  }
+  volume(`house-2f-${id}-pile`, [x - .61, x + .61], [0, .83], [z + .1, z + .55], 'fixture')
+}
 volume('house-2f-sister-lock', [2.28, 2.43], [1.02, 1.2], [upperHallNorth + 0.082, upperHallNorth + 0.125], 'trim', houseDecor)
 window('house-2f-study-window', [4.93, 6.13], studyNorth, 0)
 const bedroomFurnitureStart = houseBlocks.length
@@ -161,19 +240,30 @@ furniture('house-2f-study-bookshelf', [studyEast - 0.61, studyEast - 0.09], 0, 1
 furniture('house-2f-study-cabinet', [3.61, 4.34], 0, 1.12, [5.1, 6.25])
 furniture('house-2f-study-crate', [4.51, 5.04], 0, 0.42, [5.66, 6.26], 'fixture')
 
-floor('house-1f-deck', [-4, exitCorridorStart], lowerFloor, [5, 17])
-partition('house-1f-wall-north', 'z', 5, [-4, 8], lowerFloor)
-partition('house-1f-wall-south', 'z', 17, [-4, 8], lowerFloor)
-partition('house-1f-wall-west', 'x', -4, [5, 17], lowerFloor)
-partition('house-1f-wall-east', 'x', exitCorridorStart, [5, 17], lowerFloor, [exitHall])
+floor('house-1f-deck', [-4, exitCorridorEnd], lowerFloor, [5, 20.30])
+partition('house-1f-wall-north', 'z', 5, [-4, exitCorridorEnd], lowerFloor)
+partition('house-1f-wall-west', 'x', -4, [5, 17.47], lowerFloor)
+partition('house-1f-storage-west', 'x', storageWest, [17.47, storageRear], lowerFloor)
+partition('house-1f-storage-front-return', 'z', 17.47, [storageWest, -4], lowerFloor)
+partition('house-1f-storage-south', 'z', storageRear, [storageWest, storageRecessWall], lowerFloor)
+partition('house-1f-storage-rear-step', 'z', 20.30, [storageRecessWall, exitCorridorStart], lowerFloor)
+partition('house-1f-storage-rear-east', 'x', storageRecessWall, [20.30, storageRear], lowerFloor)
+floor('house-1f-storage-west-floor', [storageWest, -4], lowerFloor, [17.47, 20.30])
+floor('house-1f-storage-rear-floor', [storageWest, storageRecessWall], lowerFloor, [20.30, storageRear])
+floor('house-1f-storage-west-ceiling', [storageWest, -4], 0, [17.47, 20.30])
+floor('house-1f-storage-rear-ceiling', [storageWest, storageRecessWall], 0, [20.30, storageRear])
+volume('house-1f-storage-ceiling-lining', [storageWest, exitCorridorStart], [lowerFloor + 2.88, -.18], [17.55, 20.30], 'floor')
+volume('house-1f-storage-rear-ceiling-lining', [storageWest, storageRecessWall], [lowerFloor + 2.88, -.18], [20.30, storageRear], 'floor')
+partition('house-1f-wall-east', 'x', exitCorridorEnd, [5, 22], lowerFloor)
 partition('house-1f-kitchen-west', 'x', 4.15, [5, 14.36], lowerFloor, [[7.35, 8.95]])
 partition('house-1f-kitchen-south', 'z', 10.65, [4.15, 8], lowerFloor)
 partition('house-1f-stair-west', 'x', stairs.left, [10.65, 15.38], lowerFloor)
+partition('house-1f-stair-east', 'x', stairs.right, [10.65, 15.54], lowerFloor)
+partition('house-1f-kitchen-annex-south', 'z', 15.55, [8, exitCorridorEnd], lowerFloor)
 partition('house-1f-stair-under', 'z', 12.5, [4.15, stairs.left], lowerFloor)
 partition('house-1f-cabinet-north', 'x', 5.85, [5, 6.75], lowerFloor)
 partition('house-1f-cabinet-south', 'x', 5.85, [9.68, 10.65], lowerFloor)
-window('house-1f-dining-window', [-3.4, -1.8], 5, lowerFloor)
-window('house-1f-kitchen-window', [6.18, 7.53], 5, lowerFloor)
+lowerWindowWall()
 
 const stepDepth = (stairs.end - stairs.slopeStart) / stairs.steps
 const rise = -lowerFloor / stairs.steps
@@ -183,52 +273,64 @@ for (let i = 0; i < stairs.steps; i++) {
 }
 volume('house-stair-top-landing', [stairs.left, stairs.right], [-0.18, 0], [stairs.opening, stairs.slopeStart], 'floor', houseDecor)
 
-furniture('house-1f-living-sofa-base', [-3.76, -2.78], lowerFloor, 0.42, [13.38, 16.15])
-furniture('house-1f-living-sofa-back', [-3.76, -3.53], lowerFloor + 0.42, 0.49, [13.38, 16.15], 'fixture')
+furniture('house-1f-living-sofa-base', [-3.76, -2.78], lowerFloor, 0.42, [12.40, 15.17])
+furniture('house-1f-living-sofa-back', [-3.76, -3.53], lowerFloor + 0.42, 0.49, [12.40, 15.17], 'fixture')
 furniture('house-1f-living-coffee-table', [-2.24, -0.97], lowerFloor, 0.42, [14.25, 15.31], 'fixture')
-furniture('house-1f-living-media-unit', [-0.6, 1.46], lowerFloor, 0.53, [16.31, 16.87])
-furniture('house-1f-living-vault', [3.85, 4.36], lowerFloor, 0.65, [14.36, 17.05], 'vault')
-furniture('house-1f-dining-table', [-2.55, -0.62], lowerFloor, 0.76, [8.11, 9.16], 'fixture')
-for (const [i, [x, z]] of [[-2.43, 7.45], [-1.27, 7.45], [-2.43, 9.28], [-1.27, 9.28]].entries()) {
+furniture('house-1f-living-media-unit', [-2.84, -.78], lowerFloor, 0.53, [13.31, 13.87])
+furniture('house-1f-living-rubble', [3.85, 4.36], lowerFloor, 1.5, [14.36, 15.5], 'fixture')
+furniture('house-1f-dining-table', [-0.35, 1.58], lowerFloor, 0.78, [8.11, 9.16], 'fixture')
+for (const [i, [x, z]] of [[-.23, 7.45], [.93, 7.32], [-.32, 9.45], [1.1, 9.5]].entries()) {
   if (x === undefined || z === undefined) continue
   furniture(`house-1f-dining-chair-${i}`, [x, x + 0.47], lowerFloor, 0.82, [z, z + 0.49])
 }
 furniture('house-1f-kitchen-counter', [4.24, 5.65], lowerFloor, 0.86, [5.15, 5.76])
-furniture('house-1f-kitchen-climb', [5.4, 6.32], lowerFloor, 1.23, [6.75, 9.68], 'climb')
-furniture('house-1f-foyer-shoe-cabinet', [6.68, 7.74], lowerFloor, 0.57, [10.01, 10.5])
+furniture('house-ruin-sink-collider', [6.06, 7.78], lowerFloor, .91, [5.10, 5.80])
+furniture('house-ruin-fridge-collider', [7.11, 7.87], lowerFloor, 1.88, [5.91, 6.68])
+furniture('house-ruin-bin-collider', [7.35, 7.75], lowerFloor, .52, [7.15, 7.55])
+furniture('house-ruin-cabinet-collider', [-3.82,-3.08], lowerFloor, 1.42, [11.67,12.14])
+furniture('house-1f-kitchen-climb', [5.4, 6.32], lowerFloor, 1.23, [6.75, 9.68])
+furniture('house-1f-foyer-shoe-cabinet', [.5, 1.56], lowerFloor, 0.57, [17.65, 18.14])
+for (const {id,x,z,height} of storageFurniture) {
+  volume(`house-1f-storage-${id}-collider`, x, [lowerFloor, lowerFloor + height], z, 'dark')
+}
+// The stair discharge and main hall stay open. The living-room opening and the
+// former short route to the exit are filled by the two visible collapse piles.
+partition('house-1f-living-dining', 'x', -.72, [5, 15.55], lowerFloor, [[10.80, 12.10]])
+volume('house-1f-living-dining-pile', [-.92, -.50], [lowerFloor, lowerFloor + ceiling], [10.76, 12.14], 'dark')
+partition('house-1f-living-boundary', 'z', 15.55, [-4, 5.5], lowerFloor, [[-3.05, -1.62], [1.24, 2.77]])
+volume('house-1f-living-pile-core', [-3.09, -1.58], [lowerFloor, lowerFloor + ceiling], [15.26, 15.67], 'dark')
+volume('house-1f-dining-pile-core', [1.20, 2.81], [lowerFloor, lowerFloor + ceiling], [15.26, 15.67], 'dark')
+partition('house-1f-storage-west-foyer', 'x', .10, [17.47, 20.30], lowerFloor)
+partition('house-1f-foyer-north', 'z', 17.47, [-4, 5.60], lowerFloor, [[-2.86, -1.42], [2.15, 3.65]])
+partition('house-1f-foyer-east', 'x', 5.60, [17.47, 20.30], lowerFloor, [[18.23, 19.65]])
+partition('house-1f-foyer-south', 'z', 20.30, [.10, 5.60], lowerFloor)
+volume('house-1f-exit-bypass-pile-core', [5.60, exitCorridorEnd], [lowerFloor, lowerFloor + ceiling], [17.37, 17.89], 'dark')
+floor('house-1f-lower-extension-ceiling', [-4, exitCorridorEnd], 0, [17, 20.30])
+floor('house-1f-kitchen-annex-ceiling', [8, exitCorridorEnd], 0, [5, 17])
 
 const corridorSpan: Range = [exitCorridorStart, exitCorridorEnd]
 const corridorShell: Range = [exitHall[0] - wall, exitHall[1] + wall]
+export const exitRoofOpening = { x: [2.12, 2.82], z: [20.90, 21.4], top: lowerFloor + ceiling + 0.18 } as const
 floor('house-1f-exit-hall-floor', corridorSpan, lowerFloor, corridorShell)
-floor('house-1f-exit-hall-ceiling', corridorSpan, lowerFloor + ceiling + 0.18, corridorShell)
-partition('house-1f-exit-hall-north', 'z', exitHall[0] - wall / 2, corridorSpan, lowerFloor)
+floor('house-ruin-exit-ceiling-west', [corridorSpan[0], exitRoofOpening.x[0]], exitRoofOpening.top, corridorShell)
+floor('house-ruin-exit-ceiling-east', [exitRoofOpening.x[1], corridorSpan[1]], exitRoofOpening.top, corridorShell)
+floor('house-ruin-exit-ceiling-north', exitRoofOpening.x, exitRoofOpening.top, [corridorShell[0], exitRoofOpening.z[0]])
+floor('house-ruin-exit-ceiling-south', exitRoofOpening.x, exitRoofOpening.top, [exitRoofOpening.z[1], corridorShell[1]])
 partition('house-1f-exit-hall-south', 'z', exitHall[1] + wall / 2, corridorSpan, lowerFloor)
-partition('house-1f-exit-hall-end', 'x', exitCorridorEnd, corridorShell, lowerFloor, [exitOpening])
+partition('house-1f-exit-hall-end', 'x', exitCorridorStart, corridorShell, lowerFloor, [exitOpening])
 
-const recess: Range = [exitCorridorEnd, exitCorridorEnd + 1]
+const recess: Range = [exitCorridorStart - 1, exitCorridorStart]
 const recessHeight: Range = [lowerFloor, lowerFloor + 2.37]
 floor('house-scare-recess-floor', recess, lowerFloor, exitOpening)
-volume('house-scare-backdrop', [recess[1] - wall / 2, recess[1] + wall / 2], recessHeight, corridorShell, 'dark')
+volume('house-scare-backdrop', [recess[0] - wall / 2, recess[0] + wall / 2], recessHeight, corridorShell, 'dark')
 volume('house-scare-recess-north', recess, recessHeight, [exitOpening[0] - wall, exitOpening[0]], 'dark')
 volume('house-scare-recess-south', recess, recessHeight, [exitOpening[1], exitOpening[1] + wall], 'dark')
 volume('house-scare-recess-ceiling', recess, [lowerFloor + 2.16, lowerFloor + 2.34], exitOpening, 'dark')
-volume('house-scare-shadow', [exitCorridorEnd + 0.48, exitCorridorEnd + 0.63], [lowerFloor + 0.12, lowerFloor + 2.04], [exitCenterZ - 0.27, exitCenterZ + 0.27], 'shadow', houseDecor)
+volume('house-scare-shadow', [exitCorridorStart - .63, exitCorridorStart - .48], [lowerFloor + .12, lowerFloor + 2.04], [exitCenterZ - .27, exitCenterZ + .27], 'shadow', houseDecor)
 
-export const houseLights = [
+export const bedroomLights = [
   [windowLight, bedroomPoint([-10.1, 2.0, 5.58]), [0.87, 0.92, 1], 7],
-  ['house-promise-ruin-light', [-1.72, 1.7, 9.89], [0.46, 0.61, 0.91], 5],
-  ['house-link-light', [-1.65, 2.1, 4.2], [0.82, 0.87, 1], 8],
   ['house-2f-bedroom-bed-light', bedroomPoint([-8.6, 2.62, 7.0]), [0.98, 0.92, 0.81], 16],
   ['house-2f-bedroom-wardrobe-light', bedroomPoint([-12.0, 2.62, 7.2]), [0.98, 0.92, 0.81], 14],
   ['house-2f-bedroom-ensuite-light', bedroomPoint([-8.1, 2.62, 12.46]), [0.93, 0.96, 1], 14],
-  ['house-2f-hall-west-light', [-0.8, 2.62, upperHallCenter], [0.92, 0.93, 1], 14],
-  ['house-2f-hall-east-light', [3.2, 2.62, upperHallCenter], [0.87, 0.91, 1], 14],
-  ['house-2f-study-light', [(studyWest + studyEast) / 2, 2.62, (studyNorth + upperHallNorth) / 2], [1, 0.93, 0.8], 16],
-  ['house-stair-light', [6.7, 1.5, 13.4], [0.82, 0.88, 1], 13],
-  ['house-1f-living-light', [0.9, -0.55, 14.4], [1, 0.91, 0.79], 19],
-  ['house-1f-dining-light', [0.1, -0.55, 8.4], [0.95, 0.94, 0.9], 19],
-  ['house-1f-kitchen-light', [5.1, -0.58, 7.4], [0.81, 0.95, 1], 16],
-  ['house-1f-foyer-light', [7.3, -0.52, exitCenterZ], [0.93, 0.9, 0.85], 12],
-  ['house-1f-exit-hall-light', [exitCorridorStart + 2.1, -0.52, exitCenterZ], [0.88, 0.89, 0.91], 12],
-  ['house-1f-front-door-light', [exitCorridorEnd - 0.55, -0.52, exitCenterZ], [1, 0.45, 0.32], 15],
 ] as const satisfies readonly (readonly [string, Vec3, Vec3, number])[]

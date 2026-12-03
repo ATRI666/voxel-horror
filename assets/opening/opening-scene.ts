@@ -4,6 +4,7 @@ import { Skin } from '@forgeax/engine/skinning'
 import { Camera, Fog, PointLight, SpotLight } from '@forgeax/engine/render'
 import { Name, Transform } from '@forgeax/engine/scene'
 import type { Block, Player, Vec3 } from '../../src/graybox.ts'
+import { insideProtectedBedroom } from '../../src/ruin.ts'
 import { bedroomDecor, houseDecor, openingObstacles } from '../../src/house-blockout.ts'
 import { bedroomDoorLocal, bedroomHallFrame, bedroomPoint, bedroomWindowProgress, chores, openingDoorAngle, openingProps, sisterPose } from '../../src/opening.ts'
 import { bedroomCurtains, bedroomDaylight, bedroomExterior, bedroomSash, bedroomSun, curtainHomes, sashHome, windowOpeningFor } from './bedroom.ts'
@@ -145,7 +146,7 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
       lastWreckage = revealed
     }
     const [windowX] = bedroomPoint([0, 0, 5])
-    const insideBedroom = player.z < bedroomHallFrame[2] && player.x < windowX + 0.1
+    const insideBedroom = insideProtectedBedroom(player)
     // The street shares the window sightline with parts of the farther house. The door and bedroom are always drawn.
     const lookingOutWindow = player.x > windowX - 1.45 && Math.sin(player.yaw) > 0.25
     const showHouse = !insideBedroom || (angle > 0.02 && !lookingOutWindow)
@@ -157,8 +158,10 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
       world.set(exterior, Transform, { pos: insideBedroom ? [0, 0, 0] : hidden }).unwrap()
       lastInsideBedroom = insideBedroom
     }
-    const morning = !revealed && insideBedroom
-    if (morning !== lastMorning) {
+    // Protected room keeps its original morning even after the door reveal.
+    const morning = insideBedroom
+    const lightingChanged = morning !== lastMorning
+    if (lightingChanged) {
       world.set(fog, Fog, morning ? { color: [0.39, 0.52, 0.69], density: 0.011 } : { color: [0.012, 0.016, 0.024], density: 0.036 }).unwrap()
       world.set(camera, Camera, { clearColor: morning ? [0.34, 0.54, 0.79, 1] : [0.012, 0.016, 0.024, 1] }).unwrap()
       lastMorning = morning
@@ -168,8 +171,10 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
     const frame = windowOpeningFor(windowAmount)
     if (windowAmount !== lastWindow) {
       world.set(sash, Transform, { pos: [sashHome[0] + frame.slide, sashHome[1], sashHome[2]] }).unwrap()
-      world.set(daylight, PointLight, { intensity: frame.fill }).unwrap()
-      world.set(sun, SpotLight, { intensity: frame.sun }).unwrap()
+    }
+    if (lightingChanged || windowAmount !== lastWindow) {
+      world.set(daylight, PointLight, { intensity: morning ? frame.fill : 0 }).unwrap()
+      world.set(sun, SpotLight, { intensity: morning ? frame.sun : 0, castShadow: morning }).unwrap()
       lastWindow = windowAmount
     }
     if (morning || elapsed === 0) for (const [i, entity] of curtains.entries()) {
