@@ -4,9 +4,10 @@ import { Skin } from '@forgeax/engine/skinning'
 import { Camera, Fog, PointLight, SpotLight } from '@forgeax/engine/render'
 import { Name, Transform } from '@forgeax/engine/scene'
 import type { Block, Player, Vec3 } from '../../src/graybox.ts'
-import { insideProtectedBedroom } from '../../src/ruin.ts'
+import { ruinRevealed } from '../../src/ruin.ts'
 import { bedroomDecor, houseDecor, openingObstacles } from '../../src/house-blockout.ts'
-import { bedroomDoorLocal, bedroomHallFrame, bedroomPoint, bedroomWindowProgress, chores, openingDoorAngle, openingProps, sisterPose } from '../../src/opening.ts'
+import { bedroomDoorLocal, bedroomSealBoards, bedroomSealProgress, bedroomHallFrame, bedroomPoint, bedroomWindowProgress, chores, openingDoorAngle, openingProps, sisterPose } from '../../src/opening.ts'
+import { sisterPhantomDoorTime, sisterPhantomPose, sisterPhantomRunEnd, sisterPhantomSteps } from '../../src/sister-phantom.ts'
 import { bedroomCurtains, bedroomDaylight, bedroomExterior, bedroomSash, bedroomSun, curtainHomes, sashHome, windowOpeningFor } from './bedroom.ts'
 
 export const outsideBedroomScenery = 'outside-bedroom'
@@ -19,6 +20,7 @@ const axisZ: Vec3 = [0, 0, 1]
 export function openingScene(world: World, resolve: (id: string) => EntityHandle, sisterRoot: EntityHandle) {
   const actor = resolve(sisterActor)
   const door = resolve(bedroomDoorLocal.id)
+  const seal = bedroomSealBoards.map(board => ({ board, entity: resolve(board.id), progress: 0 }))
   const daylight = resolve(bedroomDaylight)
   const sun = resolve(bedroomSun)
   const sash = resolve(bedroomSash)
@@ -30,7 +32,6 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
   let breezeTime = 0
   let lastWindow = -1
   let lastMorning: boolean | undefined
-  let lastInsideBedroom: boolean | undefined
   let lastShowHouse: boolean | undefined
   const props = new Map(Object.values(openingProps).map(id => {
     const block = bedroomDecor.find(prop => prop.id === id)!
@@ -78,8 +79,30 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
       seenTutorial = false
       stairExitTime = -1
     }
-    const pose = sisterPose(state, player, stairExitTime)
-    if (pose) {
+    const take = player.sisterPhantomAge
+    const inPhantomTake = player.sisterPhantomStaged && (take === null || take < sisterPhantomDoorTime)
+    const pose = player.sisterPhantomStaged ? null : sisterPose(state, player, stairExitTime)
+    if (inPhantomTake) {
+      const age = take ?? 0
+      const { at, yaw } = sisterPhantomPose(age)
+      const gait = Math.max(0, Math.min(1, age / .13, (sisterPhantomRunEnd - age) / .18))
+      const phase = (age - sisterPhantomSteps[0]!) * Math.PI / (sisterPhantomSteps[1]! - sisterPhantomSteps[0]!)
+      const swing = Math.cos(phase) * gait
+      quat.fromAxisAngle(rotation, axisY, yaw)
+      world.set(actor, Transform, { pos: [at[0], at[1] + gait * .035 * Math.sin(phase) ** 2, at[2]], quat: Array.from(rotation) }).unwrap()
+      boneRotation('Hips', 0, -.075 * swing, .035 * swing)
+      boneRotation('Spine', -.15 * gait, .07 * swing, 0)
+      boneRotation('Chest', -.06 * gait, .05 * swing, -.035 * swing)
+      boneRotation('Head', .12 * gait)
+      for (const [side, sign] of [['L', -1], ['R', 1]] as const) {
+        const stride = sign * swing
+        boneRotation(`Thigh.${side}`, .59 * stride - .05 * gait)
+        boneRotation(`Shin.${side}`, -.08 * gait - .72 * Math.max(0, stride))
+        boneRotation(`Foot.${side}`, -.18 * stride)
+        boneRotation(`UpperArm.${side}`, -.48 * stride, 0, .09 * sign)
+        boneRotation(`Forearm.${side}`, .12 + .57 * gait - .15 * stride)
+      }
+    } else if (pose) {
       // The rigged Sister faces local -Z.
       quat.fromAxisAngle(rotation, axisY, pose.yaw + Math.PI)
       const stance = pose.stance
@@ -119,7 +142,7 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
         }
       }
     } else if (lastPose) world.set(actor, Transform, { pos: hidden }).unwrap()
-    lastPose = Boolean(pose)
+    lastPose = inPhantomTake || Boolean(pose)
 
     const angle = openingDoorAngle(state)
     if (angle !== lastDoor) {
@@ -134,6 +157,18 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
       world.set(door, Transform, { pos: turned(x, y, z), quat: Array.from(rotation) }).unwrap()
       lastDoor = angle
     }
+    for (const [i, entry] of seal.entries()) {
+      const amount = bedroomSealProgress(state, i)
+      if (amount === entry.progress) continue
+      const [x,y,z] = entry.board.center
+      const side = i === 1 ? -1 : 1
+      quat.fromAxisAngle(rotation, axisZ, side*(.11 + (1-amount)*.38))
+      world.set(entry.entity, Transform, {
+        pos: amount > 0 ? [x+(1-amount)*side*.64,y+(1-amount)*.18,z] : hidden,
+        quat: Array.from(rotation),
+      }).unwrap()
+      entry.progress = amount
+    }
     const revealed = ['reveal', 'tutorial', 'explore'].includes(state.phase)
     if (revealed !== lastWreckage) {
       for (const entry of wreckage) {
@@ -145,21 +180,14 @@ export function openingScene(world: World, resolve: (id: string) => EntityHandle
       }
       lastWreckage = revealed
     }
-    const [windowX] = bedroomPoint([0, 0, 5])
-    const insideBedroom = insideProtectedBedroom(player)
-    // The street shares the window sightline with parts of the farther house. The door and bedroom are always drawn.
-    const lookingOutWindow = player.x > windowX - 1.45 && Math.sin(player.yaw) > 0.25
-    const showHouse = !insideBedroom || (angle > 0.02 && !lookingOutWindow)
+    // Load the complete ruin while the opening door still masks the swap.
+    const showHouse = ruinRevealed(player)
     if (showHouse !== lastShowHouse) {
       world.set(house, Transform, { pos: showHouse ? [0, 0, 0] : hidden }).unwrap()
+      world.set(exterior, Transform, { pos: showHouse ? hidden : [0, 0, 0] }).unwrap()
       lastShowHouse = showHouse
     }
-    if (insideBedroom !== lastInsideBedroom) {
-      world.set(exterior, Transform, { pos: insideBedroom ? [0, 0, 0] : hidden }).unwrap()
-      lastInsideBedroom = insideBedroom
-    }
-    // Protected room keeps its original morning even after the door reveal.
-    const morning = insideBedroom
+    const morning = !showHouse
     const lightingChanged = morning !== lastMorning
     if (lightingChanged) {
       world.set(fog, Fog, morning ? { color: [0.39, 0.52, 0.69], density: 0.011 } : { color: [0.012, 0.016, 0.024], density: 0.036 }).unwrap()

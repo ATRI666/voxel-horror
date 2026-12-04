@@ -1,5 +1,5 @@
 import type { Vec3 } from '../src/graybox.ts'
-import { collapseApproach, collapseDoor, collapseWindow, collapseWindows, ruinRoofHeight, ruinRoofOpenings } from '../src/house-blockout.ts'
+import { collapseApproach, collapseExtension, collapseDoor, collapseWindow, collapseWindows, ruinRoofHeight, ruinRoofOpenings } from '../src/house-blockout.ts'
 import type { VoxelFill } from './opening/voxel-surface.ts'
 
 export const p3CollapseOwner = 'house-ruin-p3-collapse'
@@ -110,14 +110,15 @@ export function authorP3Collapse(add: Add) {
         fill(null,[x-.145,y+.060,z+.068],[.067,.054,.063])
       }
     }
-    fill('p3-mortar',[-.146,.425,-.135],[.049,.84,.27])
+    fill('p3-mortar',[-.126,.425,-.135],[.049,.84,.27])
   })
   // A stepped pile carries the heavier material nearer the room center.
   // All pieces at the corridor edge rest on the floor or on a masonry course.
   for (let i=0;i<71;i++) {
     const x = .91+random()*2.94
     const edge = x<1.48 ? 15.40 : x<3.22 ? 15.53 : 15.35
-    const z = i<27 ? edge-.09-random()*.42 : 12.03+random()*3.08
+    const extension = x < collapseApproach.x[0] ? 0 : collapseExtension
+    const z = i<27 ? edge+extension-.09-random()*.42 : 12.03+random()*(3.08+extension)
     const w = .16+random()*.34
     const d = .15+random()*.27
     const h = .074+random()*(i<27 ? .16 : .43)
@@ -175,7 +176,7 @@ export function authorP3Collapse(add: Add) {
     const x = (left+right)/2
     const w = right-left
     const y = (sill+top)/2
-    add([x,0,16.94],fill=>{
+    add([x,0,16.94+collapseExtension],fill=>{
       fill('p3-worn',[0,sill-.003,-.033],[w+.14,.106,.21])
       fill('p3-wood',[0,top+.008,0],[w+.10,.094,.147])
       for (const dx of [-w/2,w/2]) {
@@ -196,7 +197,7 @@ export function authorP3Collapse(add: Add) {
     })
     const slope = [.26,-.30,.13][i]!
     for (const [h,roll,length] of [[1.53,slope,w+.21],[i===1 ? 1.75 : 1.14,-slope*.54,w*.84]] as const) {
-      add([x,h,16.86],fill=>{
+      add([x,h,16.86+collapseExtension],fill=>{
         fill('p3-wood',[0,0,0],[length,.132,.10])
         fill(null,[length*.48,.081,0],[.134,.09,.116])
         fill('p3-worn',[-length*.08,-.037,-.054],[length*.61,.020,.019])
@@ -205,7 +206,7 @@ export function authorP3Collapse(add: Add) {
       },0,roll)
     }
   }
-  add([3.42,0,16.91],fill=>{
+  add([3.42,0,16.91+collapseExtension],fill=>{
     for (let i=0;i<31;i++) {
       const x=-1.85+i*.123
       const h=.78+(i%8)*.018
@@ -221,7 +222,7 @@ export function authorP3Collapse(add: Add) {
     }
   })
   for (let i=0;i<17;i++) {
-    const x=1.24+random()*3.83, z=15.87+random()*.98
+    const x=1.24+random()*3.83, z=15.87+collapseExtension+random()*.98
     add([x,-.014,z],fill=>{
       for (let strip=0;strip<4;strip++) {
         fill('p3-damp',[(strip-1.5)*.065,0,(strip%3-1)*.035],[.070,.014,.18+random()*.31])
@@ -229,7 +230,7 @@ export function authorP3Collapse(add: Add) {
     })
   }
   for (let i=0;i<18;i++) {
-    const x=1.82+random()*2.12, z=15.56+random()*.24
+    const x=1.82+random()*2.12, z=15.56+collapseExtension+random()*.24
     add([x,.01,z],fill=>{
       fill(i%3 ? 'p3-mortar' : 'p3-worn',[0,0,0],[.043+random()*.12,.025,.052+random()*.10])
     },i*.94)
@@ -257,14 +258,14 @@ export function authorP3Collapse(add: Add) {
 
   // Local outdoor backdrops sit behind the openings and outside their lights.
   add([2.44,5.53,13.66],fill=>fill('p3-sky',[0,0,0],[3.83,.021,4.26]))
-  add([3.37,2.15,19.05],fill=>fill('p3-sky',[0,0,0],[6.44,4.24,.022]))
+  add([3.37,2.15,19.05+collapseExtension],fill=>fill('p3-sky',[0,0,0],[6.44,4.24,.022]))
   for (let i=0;i<72;i++) {
     const x=1.65+random()*3.72
     const y=.38+random()*3.16
-    const z=17.21+random()*.61
+    const z=17.21+collapseExtension+random()*.61
     add([x,y,z],fill=>fill('rain',[0,0,0],[.014,.11+random()*.16,.014]),0,.14,'house-ruin-rain')
   }
   for (let i=0;i<13;i++) {
-    add([collapseWindow.x+(i%5)*.032,2.52-i*.085,18.1],fill=>fill('spark',[0,0,0],[.039,.11,.03]),0,0,'house-v5-lightning')
+    add([collapseWindow.x+(i%5)*.032,2.52-i*.085,18.1+collapseExtension],fill=>fill('spark',[0,0,0],[.039,.11,.03]),0,0,'house-v5-lightning')
   }
 }

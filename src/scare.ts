@@ -12,27 +12,30 @@ export const cameraFieldOfView = Math.PI / 2.7
 export const cameraAspect = 16 / 9
 
 /** The take starts this far in front of the door, automatically. */
-export const scareTriggerDistance = 4
+export const scareTriggerDistance = 3.5
 
 export const scareTimeline = {
   /** Forced pan from wherever the player looked onto the door centre. */
-  turn: 0.6,
+  turn: 0.38,
   /** Left leaf swings in with ease-in-out. */
-  door: 1.1,
+  door: 0.7,
   /** Dead silence once the door stands open. */
-  dead: 0.12,
+  dead: 0.08,
   /** She takes half a step out of the black and fades in. */
-  emerge: 0.55,
+  emerge: 0.35,
   /** A few frames with her full outline clear before she rushes. */
-  reveal: 0.08,
-  /** Accelerating rush that closes the gap. */
-  rush: 0.14,
-  /** Hard shake; the frame keeps blackening through it. */
+  reveal: 0.05,
+  /**
+   * Accelerating rush that closes the gap. The door is open and she is out on
+   * screen at 1.56 s, she reaches the lens at 1.67 s.
+   */
+  rush: 0.11,
+  /** Hard shake; the frame stays black through it. */
   impact: 0.22,
-  /** Black finishes filling the frame. */
+  /** Black finishes pressing in. */
   fade: 0.5,
-  /** Black stays put until the scream runs out. */
-  hold: 2.9,
+  /** Black stays put until the scream runs out at 4.57 s. */
+  hold: 2.18,
 } as const
 
 export const scareShape = {
@@ -67,10 +70,10 @@ export const scareShape = {
   shakeRoll: (1.7 * Math.PI) / 180,
   /**
    * Fraction of the rush that plays in the clear before the frame starts to go.
-   * Anything more and the black is visibly late; anything less and the lunge is
-   * never seen at all.
+   * At 60% the black is already eating the picture 0.044 s before she lands, so
+   * the last frame of the lunge is a fully black screen.
    */
-  settlePoint: 0.35,
+  settlePoint: 0.6,
 } as const
 
 const halfFrameHeight = Math.tan(cameraFieldOfView / 2)

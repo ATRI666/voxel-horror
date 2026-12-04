@@ -1,9 +1,107 @@
 import { describe, expect, it } from 'vitest'
-import { bedroomExposure, insideProtectedBedroom, ruinAdaptationSeconds, ruinApertures, ruinExposure, ruinWeather } from '../../src/ruin.ts'
-import { bedroomPoint, openingSpawn } from '../../src/opening.ts'
-import { exitRoofOpening, houseBlocks, lowerFloor, ruinRoofHeight, ruinRoofOpenings, stairs } from '../../src/house-blockout.ts'
+import { bedroomExposure, insideProtectedBedroom, ruinAdaptationSeconds, ruinApertures, ruinExposure, ruinRevealed, ruinWeather, ruinZone } from '../../src/ruin.ts'
+import { bedroomPoint, openingSpawn, startOpening, tutorialMantleHeight } from '../../src/opening.ts'
+import { collapseDoor, exitRoofOpening, houseBlocks, lowerFloor, ruinRoofHeight, ruinRoofOpenings, stairs } from '../../src/house-blockout.ts'
+import { startGamePlayer, updatePlayer, type Controls } from '../../src/graybox.ts'
+import { angleDelta } from '../../src/crawl-look.ts'
+import { sisterPhantomDoorSwing, sisterPhantomDoorTime, sisterPhantomPose, sisterPhantomRunEnd, sisterPhantomStart } from '../../src/sister-phantom.ts'
+import { chapterCues } from '../../src/chapter-one.ts'
+import { scareCue } from '../../src/scare.ts'
 
 describe('protected bedroom and ruin boundaries', () => {
+  const crawlControls: Controls = {
+    side: 0, forward: 0, lookX: 0, lookY: 0, crouch: true, interact: false, jump: false, sprint: false,
+  }
+  const crawlSetup = () => {
+    const start = startGamePlayer()
+    return { ...start, x: .18, y: 0, z: 16.43, yaw: Math.PI / 2, pitch: .02,
+      opening: { ...start.opening!, phase: 'tutorial' as const, tip: 2 } }
+  }
+  it('limits held crawl look on the fixed passage axis and restores full look after reversing out', () => {
+    let ordinary = updatePlayer(crawlSetup(), crawlControls, 1 / 60)
+    for (let i = 0; i < 28; i++) ordinary = updatePlayer(ordinary, { ...crawlControls, lookX: 200 }, 1 / 60)
+    expect(ordinary.crawlLook).toBeNull()
+    let player = updatePlayer(crawlSetup(), crawlControls, 1 / 60)
+    for (let i = 0; i < 55; i++) player = updatePlayer(player, { ...crawlControls, forward: 1 }, 1 / 60)
+    expect(player.x).toBeGreaterThan(.76)
+    for (let i = 0; i < 40; i++) player = updatePlayer(player, { ...crawlControls, lookX: 150, lookY: -150 }, 1 / 60)
+    expect(player.crawlLook?.axis).toBe(Math.PI / 2)
+    expect(angleDelta(player.yaw, Math.PI / 2)).toBeCloseTo(Math.PI / 4)
+    expect(player.pitch).toBeCloseTo(-25 * Math.PI / 180)
+    for (let i = 0; i < 40; i++) player = updatePlayer(player, { ...crawlControls, lookX: -150, lookY: 150 }, 1 / 60)
+    expect(angleDelta(player.yaw, Math.PI / 2)).toBeCloseTo(-Math.PI / 4)
+    expect(player.pitch).toBeCloseTo(30 * Math.PI / 180)
+    for (let i = 0; i < 95; i++) player = updatePlayer(player, { ...crawlControls, forward: -1 }, 1 / 60)
+    expect(player.x).toBeLessThan(.21)
+    expect(player.crawlLook).toBeNull()
+  })
+  it('starts the phantom on the storage-floor touchdown and opens and closes the far door once', () => {
+    const approach = { ...crawlSetup(), x: -2.15, z: 10.94, yaw: Math.PI }
+    const neutral = { ...crawlControls, crouch: false }
+    let player = updatePlayer(approach, { ...neutral, jump: true }, 1 / 60)
+    for (let i = 0; i < 60; i++) player = updatePlayer(player, neutral, 1 / 60)
+    expect(player.y).toBe(tutorialMantleHeight)
+    expect(player.sisterPhantomAge).toBeNull()
+    expect(player.sisterPhantomStaged).toBe(true)
+    for (let i = 0; i < 150 && player.y > 0; i++) {
+      expect(player.sisterPhantomAge).toBeNull()
+      player = updatePlayer(player, { ...neutral, forward: 1 }, 1 / 60)
+    }
+    expect(player.y).toBe(0)
+    expect(player.sisterPhantomAge).toBe(0)
+    for (let i = 0; i < 255; i++) player = updatePlayer(player, neutral, 1 / 60)
+    expect(player.sisterPhantomAge).toBe(sisterPhantomDoorTime)
+    expect(player.sisterPhantomDoorPlayed).toBe(true)
+    const restarted = updatePlayer({ ...player, housePhase: 'complete' }, { ...crawlControls, restart: true }, 1 / 60)
+    expect(restarted.sisterPhantomAge).toBeNull()
+    expect(restarted.sisterPhantomStaged).toBe(false)
+    expect(restarted.crawlLook).toBeNull()
+  })
+  it('stages the same pose after a fresh start and runs immediately on touchdown regardless of aim', () => {
+    for (const yaw of [0, Math.PI / 2, Math.PI]) {
+      const falling = { ...crawlSetup(), x: -2.16, y: .02, z: 12.62, grounded: false, verticalSpeed: -2, yaw }
+      const player = updatePlayer(falling, { ...crawlControls, lookY: 110 }, 1 / 60)
+      expect(player.sisterPhantomAge).toBe(0)
+    }
+    expect(sisterPhantomPose(0).at).toEqual(sisterPhantomStart)
+    expect(sisterPhantomPose(.12).at[0]).toBeGreaterThan(sisterPhantomStart[0])
+    for (const age of [.4, 1.04, 1.7, 2.9, 3.25]) {
+      const { at, yaw } = sisterPhantomPose(age)
+      const next = sisterPhantomPose(age + .001).at
+      const dx = next[0] - at[0], dz = next[2] - at[2]
+      expect((-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / Math.hypot(dx, dz)).toBeGreaterThan(.99)
+    }
+    expect(sisterPhantomPose(2.86).at[2]).toBeCloseTo(collapseDoor.center[2])
+    expect(sisterPhantomDoorSwing(2.86)).toBe(1)
+    expect(sisterPhantomDoorSwing(sisterPhantomDoorTime)).toBe(0)
+    expect(sisterPhantomPose(sisterPhantomRunEnd).at[2]).toBeLessThan(collapseDoor.center[2])
+  })
+  it('aligns the chapter cues with the closing door, delayed thunder and finale', () => {
+    const start = startGamePlayer()
+    const reveal = (time: number) => chapterCues({ ...start, opening: { ...start.opening!, phase: 'reveal', time } }, time, false)
+    expect(reveal(2.20)).toEqual([])
+    expect(reveal(2.84)).toEqual([])
+    expect(reveal(2.85)).toEqual(['surprise'])
+    expect(reveal(3.89)).toEqual(['surprise'])
+    expect(reveal(3.90)).toEqual(['surprise', 'confusion'])
+    expect(reveal(5.6)).toContain('hinge')
+    expect(reveal(5.6)).not.toContain('slam')
+    expect(reveal(6.4)).toEqual(expect.arrayContaining(['slam', 'board-1', 'board-2', 'board-3', 'slamReaction']))
+    const explore = { ...start, opening: { ...start.opening!, phase: 'explore' as const } }
+    expect(chapterCues({ ...explore, collapseLightningAge: .29 }, 22, false)).not.toContain('thunder')
+    expect(chapterCues({ ...explore, collapseLightningAge: .4 }, 22, false)).toContain('thunder')
+    expect(chapterCues({ ...explore, housePhase: 'scare', scareTime: scareCue.screamStart }, 22, false)).toEqual(['anyone', 'scream'])
+    expect(chapterCues(start, 20, false)).toEqual([])
+  })
+  it('reveals the lit ruin before the player crosses the bedroom threshold', () => {
+    const closed = { x: -1.65, y: 0, z: 8.3, opening: { ...startOpening(), phase: 'leave' as const } }
+    const opening = { ...closed, opening: { ...closed.opening, phase: 'reveal' as const } }
+    expect(ruinRevealed(closed)).toBe(false)
+    expect(insideProtectedBedroom(opening)).toBe(true)
+    expect(ruinRevealed(opening)).toBe(true)
+    expect(ruinZone(opening)).toBe('corridor')
+    expect(ruinApertures(opening)).toBe(ruinApertures({ ...opening, z: 9.3 }))
+  })
   it('protects the waking room and ensuite, without classifying the dining floor as bedroom', () => {
     expect(insideProtectedBedroom({...openingSpawn,y:0})).toBe(true)
     const [x,y,z]=bedroomPoint([-8.25,0,13.32])

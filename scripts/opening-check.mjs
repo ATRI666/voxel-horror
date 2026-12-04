@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { startGamePlayer, updatePlayer } from '../src/graybox.ts'
-import { bedroomDoor, bedroomPoint, bedroomYaw, bedroomWindowProgress, chores, cutsPlayerControl, openingCamera, openingDoorAngle, openingView, sisterPose } from '../src/opening.ts'
+import { crouchingHeight, standingHeight, startGamePlayer, updatePlayer } from '../src/graybox.ts'
+import { bedroomDoor, bedroomPoint, bedroomYaw, bedroomWindowProgress, chores, cutsPlayerControl, openingCamera, openingDoorAngle, openingView, sisterPose, tutorialMantleHeight } from '../src/opening.ts'
 
 const idle = { side: 0, forward: 0, lookX: 0, lookY: 0, sprint: false, crouch: false, interact: false, jump: false }
 function step(player, input = {}, frames = 1) {
@@ -89,9 +89,15 @@ assert.equal(openingDoorAngle(player.opening), 0)
 player = step(face(bedroomDoor.center[0], bedroomDoor.center[2] - 0.7, Math.PI), { interact: true })
 assert.equal(player.opening.phase, "reveal")
 assert.equal(player.housePhase, "explore")
-player = step(player, {}, 190)
+player = step(player, {}, 135)
 assert(openingDoorAngle(player.opening) > 1.3)
-player = step(player, { forward: 1 }, 34)
+const pausedZ = player.z
+player = step(player, {}, 39)
+assert.equal(player.z, pausedZ)
+assert(openingDoorAngle(player.opening) > 1.3)
+player = step(player, {}, 225)
+assert.equal(player.opening.phase, 'tutorial')
+assert.equal(openingDoorAngle(player.opening), 0)
 assert.equal(player.opening.tip, 1)
 assert(player.z > bedroomDoor.center[2])
 // The V5 storage-room break uses the original climb action from either side.
@@ -103,7 +109,11 @@ for (const [x, z, yaw] of [[-2.15, 10.94, Math.PI + .42], [-2.15, 12.36, 0]]) {
   assert.equal(landed.opening.tip, 2)
   assert.equal(landed.traversal, null)
   assert.equal(landed.grounded, true)
-  assert.equal(landed.y, 1.04)
+  assert.equal(landed.y, tutorialMantleHeight)
+  assert(landed.y > standingHeight - .12, 'the ledge is higher than the standing eye')
+  assert.equal(landed.crouchProgress, 1)
+  assert.equal(landed.height, crouchingHeight)
+  assert.equal(landed.sisterPhantomStaged, true)
 }
 
 for (const [phase, enterAt] of [["wake", 1.65], ["reminder", 2.55]]) {

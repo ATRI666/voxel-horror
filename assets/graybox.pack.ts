@@ -1,7 +1,9 @@
+import { chapterChannel, chapterCues, type ChapterCue } from '../src/chapter-one.ts'
+import { sisterPhantomDoor, sisterPhantomPose, sisterPhantomRunEnd, sisterPhantomSteps } from '../src/sister-phantom.ts'
 import { ruinAssets, ruinEntities, ruinRoot } from './ruin-assets.ts'
-import { flashlightBeam, flashlightClearance, flashlightEntities, flashlightGrip, flashlightHidden, flashlightHome, flashlightIntensity, flashlightMaterials } from './flashlight.ts'
+import { firstPersonBodyShadowChannel, flashlightBeam, flashlightClearance, flashlightEntities, flashlightGrip, flashlightHeldMaterials, flashlightHidden, flashlightHome, flashlightIntensity, flashlightMarker, flashlightMaterials, flashlightPickup, flashlightPickupPos, flashlightPickupPose, flashlightPickupTarget, flashlightTool, pickupContact, pickupDuration } from './flashlight.ts'
 import { advanceViewMotion, baseViewFov, sampleViewMotion, stillView, traversalView } from '../src/view-motion.ts'
-import { bedroomExposure, insideProtectedBedroom, ruinAdaptationSeconds, ruinApertures, ruinChannel, ruinExposure, ruinWeather, ruinZone } from '../src/ruin.ts'
+import { bedroomExposure, flashlightChannel, insideProtectedBedroom, ruinAdaptationSeconds, ruinApertures, ruinChannel, ruinExposure, ruinRevealed, ruinWeather, ruinZone } from '../src/ruin.ts'
 import { ADVANCE_ANIMATION_PLAYER_SYSTEM, AnimationPlayer, AnimationTargetId, bindAnimationTargets } from '@forgeax/engine/animation'
 import { Skin } from '@forgeax/engine/skinning'
 import { Time, Update } from '@forgeax/engine/ecs'
@@ -14,10 +16,10 @@ import { definePack, definePackageId } from '@forgeax/engine/pack/source'
 import type { Plugin } from '@forgeax/engine/plugin'
 import { ANTIALIAS_FXAA, Camera, DirectionalLight, DirectionalShadowFilterValue, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, perspective, PointLight, ShadowParticipation, Skylight, SpotLight, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render'
 import { ChildOf, Name, PROPAGATE_TRANSFORMS_SYSTEM, readPresentationWorldMatrix, sceneEntity, Transform, worldDespawnScene, worldResolveSceneEntity } from '@forgeax/engine/scene'
-import { ok, RenderQueue, type SceneAsset, type SceneEntity } from '@forgeax/engine/types'
-import { crawlAnimationAt, defaultLookSensitivity, heldItemClearance, houseInteraction, lookSettingsChannel, mantleReachEnd, maxLookSensitivity, minLookSensitivity, standingHeight, startGamePlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
-import { bedroomBlocks, bedroomDecor, bedroomLights, collapseDoor, collapseDoorParked, collapseWindow, exitKey, exitRoofOpening, frontDoor, houseBlocks, houseChannel, houseDecor, openingObstacles, ruinRoofHeight, ruinRoofOpenings, sisterDoor, studyDoor } from '../src/house-blockout.ts'
-import { bedroomDirection, bedroomDoorLocal, bedroomPoint, cutsPlayerControl, openingCamera, openingChannel, openingSpawn, openingProps, openingView, titleCamera, titleChannel, titleCinematicSeconds, titleFade, titleStartChannel, windowLight } from '../src/opening.ts'
+import { ok, RenderQueue, type AssetHandle, type SceneAsset, type SceneEntity } from '@forgeax/engine/types'
+import { collapseDoorMotion, crawlAnimationAt, defaultLookSensitivity, facingDoor, heldItemClearance, houseInteraction, lookSettingsChannel, mantleReachEnd, maxLookSensitivity, minLookSensitivity, standingHeight, startGamePlayer, updatePlayer, type Block, type Player, type Vec3 } from '../src/graybox.ts'
+import { bedroomBlocks, bedroomDecor, bedroomLights, collapseDoor, collapseWindow, exitKey, exitRoofOpening, frontDoor, houseBlocks, houseChannel, houseDecor, openingObstacles, ruinRoofHeight, ruinRoofOpenings, sisterDoor, storageDoor, storageDoorAngle, storageDoorHinge, studyDoor } from '../src/house-blockout.ts'
+import { bedroomDirection, bedroomDoorLocal, bedroomSealBoards, bedroomPoint, cutsPlayerControl, openingCamera, openingChannel, openingSpawn, openingProps, openingView, titleCamera, titleChannel, titleCinematicSeconds, titleFade, titleStartChannel, windowLight } from '../src/opening.ts'
 import { bedroomMaterials, bedroomMeshes, bedroomResurfaced, bedroomRoot, bedroomSceneEntities, bedroomSun, bedroomWallCollider } from './opening/bedroom.ts'
 import { openingScene, outsideBedroomScenery, sisterActor, sisterSceneGuid } from './opening/opening-scene.ts'
 import { p1RubbleCore } from './p1-rubble.ts'
@@ -291,7 +293,9 @@ function makeScene(): SceneAsset {
     { id: 'house-ruin-window-sill', center: [-4,.44,10.5], size: [.16,.88,2], surface: 'wall' },
     { id: 'house-ruin-window-header', center: [-4,2.79,10.5], size: [.16,.38,2], surface: 'wall' },
   ] satisfies Block[]) entities[block.id] = box(block)
-  delete entities['house-2f-wall-south-end']
+  entities[storageDoor.id] = { components: {
+    Name: { value: storageDoor.id }, Transform: { pos: storageDoorHinge },
+  } }
   entities[studyDoor.id] = box(studyDoor)
   entities[collapseDoor.id] = { components: { Name: { value: collapseDoor.id }, Transform: { pos: collapseDoor.center } } }
   for (const door of [sisterDoor, studyDoor, frontDoor]) {
@@ -322,6 +326,11 @@ function makeScene(): SceneAsset {
     const entity = box(block)
     entities[block.id] = { components: { ...entity.components, ChildOf: { parent: bedroomRoot } } }
   }
+  for (const board of bedroomSealBoards) {
+    const entity = box(board)
+    entities[board.id] = { components: { ...entity.components, Transform: { pos: [0,-50,0], scale: board.size },
+      MeshRenderer: { materials: [guidText('material/ruin-oak')] } } }
+  }
   entities[bedroomSun] = { components: {
     Name: { value: bedroomSun },
     Transform: { pos: bedroomPoint([-10.98, 2.99, 3.39]) },
@@ -345,7 +354,7 @@ function makeScene(): SceneAsset {
   }
   entities['house-2f-bedroom-lamp-accent'] = lamp('Bedroom bedside accent', bedroomPoint([-12.9, 0.95, 5.95]), [1, 0.74, 0.53], 2.4, 4.1, 1.6)
   for (const [id, pos, direction, range] of [
-    [stormWindow, [collapseWindow.x, 2.08, 17.66], [-.17, -.40, -1], 6.5],
+    [stormWindow, [collapseWindow.x, 2.08, collapseWindow.z + .66], [-.17, -.40, -1], 6.5],
     ...outsideLight,
   ] as const) entities[id] = { components: { Name: {value:id}, Transform:{pos}, SpotLight:{
     direction, color:[.57,.67,.78], intensity:0, range, innerConeDeg:24, outerConeDeg:40,
@@ -363,7 +372,7 @@ function makeScene(): SceneAsset {
       Transform: {},
       MeshFilter: { assetHandle: meshGuid },
       MeshRenderer: { materials: [guidText(headShadowMaterial)] },
-      ShadowParticipation: { cast: true, receive: false },
+      ShadowParticipation: { cast: true, receive: false, channels: firstPersonBodyShadowChannel },
     } }
   }
   entities[collarKey] = { components: {
@@ -381,7 +390,7 @@ function makeScene(): SceneAsset {
       clearColor: [0.012, 0.016, 0.024, 1],
     },
   } }
-  Object.assign(entities, flashlightEntities(guidText))
+  Object.assign(entities, flashlightEntities(guidText, ruinRoot))
   entities.skylight = { components: {
     Name: { value: 'Interior ambient skylight' },
     Skylight: bedroomSkylight,
@@ -412,6 +421,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
       const root = assets.instantiate(scene, world).unwrap()
       yield () => worldDespawnScene(world, root).unwrap()
       const camera = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, 'camera')).unwrap()
+      const storageDoorEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, storageDoor.id)).unwrap()
       const frontEntity = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, frontDoor.id)).unwrap()
       const brotherBody = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, brotherBodyKey)).unwrap()
       const resolve = (id: string) => worldResolveSceneEntity(world, root, sceneEntity(sceneKey, id)).unwrap()
@@ -433,9 +443,11 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           return { entity, intensity: world.get(entity, PointLight).unwrap().intensity }
         })
       const exteriorLights = outsideLight.map(([id, , , , intensity]) => ({ id, entity: resolve(id), intensity }))
+      let lastReveal: boolean | undefined
       let lastProtected: boolean | undefined
       let apertureGroup: readonly string[] | undefined
       let adaptationTime = 0
+      const heardChapter = new Set<ChapterCue>()
       let weatherTime = 0, weatherSend = 0
       let weather = { flash: 0, thunder: -1 }
       const ruinNodes = { root: resolve(ruinRoot), rain: resolve('house-ruin-rain'), storm: resolve(stormWindow) }
@@ -465,6 +477,10 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           continue
         }
         world.set(entity, Skin, { joints }).unwrap()
+        world.addComponent(entity, {
+          component: ShadowParticipation,
+          data: { channels: firstPersonBodyShadowChannel },
+        }).unwrap()
       }
       for (const part of Object.keys(brotherHeadMeshes)) {
         const shadow = worldResolveSceneEntity(world, root, sceneEntity(sceneKey, 'brother-' + part + '-shadow')).unwrap()
@@ -490,7 +506,23 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
 
       let player = startGamePlayer()
       const handFlashlight = resolve(flashlightGrip)
+      const heldTool = resolve(flashlightTool)
+      const sillFlashlight = resolve(flashlightPickup)
       const handBeam = resolve(flashlightBeam)
+      const flashlightMaterialHandles = new Map<string, AssetHandle<'material'>>()
+      for (const key of new Set(flashlightHeldMaterials.flatMap(({ off, on }) => [off, on]))) {
+        const handle = (await assets.load(guidText(key), 'material')).unwrap()
+        flashlightMaterialHandles.set(key, handle)
+        yield () => assets.release(handle).unwrap()
+      }
+      const flashlightMeshes = flashlightHeldMaterials.map(({ id, off, on }) => ({
+        entity: resolve(id), off: flashlightMaterialHandles.get(off)!, on: flashlightMaterialHandles.get(on)!,
+      }))
+      const flashlightLens = resolve('player-flashlight-lens')
+      const flashlightPalm = resolve('player-flashlight-palm')
+      let pickupTime: number | null = null
+      let pickupReady = false
+      let lastPickupHud = ''
       let flashlightEnabled = true
       let holdingFlashlight = false
       let flashlightLit = false
@@ -565,17 +597,32 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           const sister = world.get(sisterEntity, Transform).unwrap()
           return {
             sister: {
+              x: sister.pos[0],
+              y: sister.pos[1],
               z: sister.pos[2],
+              upY: 1 - 2 * ((sister.quat[0] ?? 0) ** 2 + (sister.quat[2] ?? 0) ** 2),
               forwardZ: 2 * ((sister.quat[0] ?? 0) ** 2 + (sister.quat[1] ?? 0) ** 2) - 1,
+            },
+            sisterPhantom: {
+              age: player.sisterPhantomAge,
+              staged: player.sisterPhantomStaged,
+              running: player.sisterPhantomAge !== null && player.sisterPhantomAge < sisterPhantomRunEnd,
+              doorSound: player.sisterPhantomDoorPlayed,
+              doorSwing: collapseDoorMotion(player),
             },
             flashlight: {
               held: holdingFlashlight, lit: flashlightLit,
+              acquired: pickupTime === pickupDuration, pickupReady, pickupTime,
+              onSill: pickupTime === null || pickupTime < pickupContact,
+              lensMaterial: world.get(flashlightLens, MeshRenderer).unwrap().materials[0],
+              handMaterial: world.get(flashlightPalm, MeshRenderer).unwrap().materials[0],
               direction: Array.from(world.get(handBeam, SpotLight).unwrap().direction),
               intensity: world.get(handBeam, SpotLight).unwrap().intensity,
               castsShadow: world.get(handBeam, SpotLight).unwrap().castShadow,
             },
+            chapterCues: [...heardChapter],
             ruin: {
-              ...weather, time: weatherTime, zone: ruinZone(player), protected: insideProtectedBedroom(player),
+              ...weather, time: weatherTime, zone: ruinZone(player), protected: insideProtectedBedroom(player), revealed: ruinRevealed(player),
               skyFill: world.get(bedroomSky, Skylight).unwrap().intensity,
               ambientIrradiance: Array.from(world.get(bedroomSky, Skylight).unwrap().ambientIrradiance),
               exposure: world.get(camera, Camera).unwrap().exposure,
@@ -631,7 +678,9 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           const pressed = (action: Action) => keyBindings[action].some(code => keyboard.justPressedCode(code))
           const sprint = held('sprint')
           const restarting = pressed('restart')
-          const next = updatePlayer(player, {
+          const wasPickingUp = pickupTime !== null && pickupTime < pickupDuration
+          const takingFlashlight = pickupReady && pressed('interact')
+          const next = wasPickingUp || takingFlashlight ? player : updatePlayer(player, {
             side: Number(held('right')) - Number(held('left')),
             forward: Number(held('forward')) - Number(held('backward')),
             lookX: look ? mouse.movementDelta.x : 0,
@@ -645,23 +694,61 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
             chores: pressed('chores'),
           }, elapsed, lookSensitivity)
           const protectedRoom = insideProtectedBedroom(next)
-          if (player.housePhase === 'complete' && next.housePhase === 'explore') flashlightEnabled = true
-          const holding = !protectedRoom && next.housePhase === 'explore' && !next.traversal
+          const hadToolInHand = pickupTime !== null && pickupTime >= pickupContact
+          if (player.housePhase === 'complete' && next.housePhase === 'explore') {
+            flashlightEnabled = true
+            pickupTime = null
+          } else if (takingFlashlight) pickupTime = 0
+          else if (wasPickingUp && pickupTime !== null) pickupTime = Math.min(pickupDuration, pickupTime + elapsed)
+          const acquired = pickupTime === pickupDuration
+          const pickingUp = pickupTime !== null && !acquired
+          const hasToolInHand = pickupTime !== null && pickupTime >= pickupContact
+          if (hasToolInHand !== hadToolInHand || takingFlashlight) {
+            world.set(sillFlashlight, Transform, { pos: hasToolInHand ? flashlightHidden : flashlightPickupPos }).unwrap()
+            world.set(heldTool, Transform, { pos: hasToolInHand ? [0, 0, 0] : flashlightHidden }).unwrap()
+          }
+          const holding = acquired && !protectedRoom && next.housePhase === 'explore' && !next.traversal
           if (holding && pressed('flashlight')) flashlightEnabled = !flashlightEnabled
           const wasHolding = holdingFlashlight
           holdingFlashlight = holding
-          const lit = !protectedRoom && flashlightEnabled && (next.housePhase === 'explore' || next.housePhase === 'scare')
-          weatherTime = restarting ? 0 : weatherTime + (protectedRoom ? 0 : elapsed)
+          const lit = acquired && !protectedRoom && flashlightEnabled && (next.housePhase === 'explore' || next.housePhase === 'scare')
+          const reveal = ruinRevealed(next)
+          weatherTime = restarting || !reveal ? 0 : weatherTime + elapsed
+          if (!reveal && heardChapter.size) {
+            heardChapter.clear()
+            port?.postMessage({ channel: chapterChannel, reset: true })
+          }
+          const triedSister = pressed('interact') && next.housePhase === 'explore' && facingDoor(next, sisterDoor)
+          const chapter = chapterCues(next, weatherTime, triedSister).filter(cue => !heardChapter.has(cue))
+          for (const cue of chapter) heardChapter.add(cue)
+          if (chapter.length || next.housePhase !== player.housePhase) {
+            port?.postMessage({ channel: chapterChannel, cues: chapter, phase: next.housePhase })
+          }
+          if (next.sisterPhantomAge !== null && next.sisterPhantomAge !== player.sisterPhantomAge) {
+            const previousAge = player.sisterPhantomAge ?? -1
+            for (const [index, time] of next.sisterPhantomDoorPlayed ? [] : sisterPhantomSteps.entries()) {
+              if (previousAge < time && next.sisterPhantomAge >= time) {
+                const [x, , z] = sisterPhantomPose(time).at
+                port?.postMessage({ channel: chapterChannel, sisterSound: { at: [x, .08, z], foot: index % 2 } })
+              }
+            }
+            if (!player.sisterPhantomDoorPlayed && next.sisterPhantomDoorPlayed) {
+              port?.postMessage({ channel: chapterChannel, sisterSound: { at: sisterPhantomDoor } })
+            }
+          }
+          if (lastReveal !== reveal) {
+            world.set(bedroomSky, Skylight, reveal ? ruinSkylight : bedroomSkylight).unwrap()
+            world.set(bedroomFill, DirectionalLight, { intensity: reveal ? 0 : bedroomFillIntensity }).unwrap()
+            world.set(ruinNodes.root, Transform, { pos: reveal ? [0, 0, 0] : [0, -60, 0] }).unwrap()
+            lastReveal = reveal
+          }
           if (lastProtected !== protectedRoom) {
-            world.set(bedroomSky, Skylight, protectedRoom ? bedroomSkylight : ruinSkylight).unwrap()
-            world.set(bedroomFill, DirectionalLight, { intensity: protectedRoom ? bedroomFillIntensity : 0 }).unwrap()
             for (const light of fixedBedroomLights) {
               world.set(light.entity, PointLight, { intensity: protectedRoom ? light.intensity : 0 }).unwrap()
             }
-            world.set(ruinNodes.root, Transform, { pos: protectedRoom ? [0, -60, 0] : [0, 0, 0] }).unwrap()
             lastProtected = protectedRoom
           }
-          const nextAdaptationTime = protectedRoom ? 0 : Math.min(ruinAdaptationSeconds, adaptationTime + elapsed)
+          const nextAdaptationTime = reveal ? Math.min(ruinAdaptationSeconds, adaptationTime + elapsed) : 0
           if (nextAdaptationTime !== adaptationTime) {
             world.set(camera, Camera, { exposure: ruinExposure(nextAdaptationTime) }).unwrap()
             adaptationTime = nextAdaptationTime
@@ -676,8 +763,8 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
             apertureGroup = apertures
           }
           const previousFlash = weather.flash
-          weather = protectedRoom ? { flash: 0, thunder: -1 } : ruinWeather(next.collapseLightningAge)
-          if (!protectedRoom) {
+          weather = !reveal ? { flash: 0, thunder: -1 } : ruinWeather(next.collapseLightningAge)
+          if (reveal) {
             world.set(ruinNodes.rain, Transform, { pos: [0, -(weatherTime * 3.7 % .24), 0] }).unwrap()
           }
           if (previousFlash !== weather.flash || aperturesChanged) {
@@ -688,7 +775,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           weatherSend += elapsed
           if(weatherSend > .1) {
             weatherSend = 0
-            port?.postMessage({channel:ruinChannel, zone:ruinZone(next), thunder:weather.thunder, time:weatherTime, x:next.x, z:next.z, yaw:next.yaw, moving:Math.hypot(next.x-player.x,next.z-player.z)>.001})
+            port?.postMessage({channel:ruinChannel, zone:ruinZone(next), thunder:weather.thunder, time:weatherTime, x:next.x, y:next.y+next.height-.12, z:next.z, yaw:next.yaw, phase:next.housePhase, nearThunder:next.collapseLightningAge !== null && next.collapseLightningAge < 3})
           }
           if (next.opening) {
             updateOpeningScene(next, elapsed)
@@ -707,9 +794,22 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
             port?.postMessage({ channel: houseChannel, hint, phase: next.housePhase, noteOpen: next.exitNoteOpen,
               noteRead: next.exitNoteRead, locked: next.exitLockAttempts !== player.exitLockAttempts, keyTaken: next.exitKeyTaken })
           }
-          if (next.collapseDoorOpen !== player.collapseDoorOpen) {
-            world.set(collapseDoorEntity, Transform, { pos: next.collapseDoorOpen ? collapseDoorParked.center : collapseDoor.center,
-              quat: next.collapseDoorOpen ? Y90 : [0, 0, 0, 1] }).unwrap()
+          if (next.storageDoorProgress !== player.storageDoorProgress) {
+            const half = storageDoorAngle(next.storageDoorProgress)/2
+            world.set(storageDoorEntity, Transform, {
+              pos: [storageDoorHinge[0], storageDoorHinge[1], storageDoorHinge[2]+next.storageDoorProgress*.10],
+              quat: [0, Math.sin(half), 0, Math.cos(half)],
+            }).unwrap()
+          }
+          const doorSwing = collapseDoorMotion(next)
+          if (doorSwing !== collapseDoorMotion(player)) {
+            const angle = doorSwing * Math.PI / 2
+            const [x, y, z] = collapseDoor.center
+            const halfWidth = collapseDoor.size[0] / 2
+            world.set(collapseDoorEntity, Transform, {
+              pos: [x + halfWidth * (1 - Math.cos(angle)), y, z + halfWidth * Math.sin(angle)],
+              quat: [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)],
+            }).unwrap()
           }
           if (next.exitKeyTaken !== player.exitKeyTaken) {
             world.set(keyEntity, Transform, { pos: next.exitKeyTaken ? [0, -60, 0] : [0, 0, 0] }).unwrap()
@@ -758,7 +858,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           const distance = Math.hypot(next.x - player.x, next.z - player.z)
           const airborne = !next.grounded
           const stepping = !airborne && distance > 0.0001 && !player.traversal && !restarting
-          const running = stepping && sprint && next.crouchProgress === 0
+          const running = stepping && sprint && next.opening?.phase !== 'reveal' && next.crouchProgress === 0
           if (restarting) landingTime = Infinity
           else if (!player.grounded && !airborne && !player.traversal) landingTime = 0
           else landingTime += dt
@@ -842,7 +942,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           }).unwrap()
 
           const scriptedEye = next.opening && openingCamera(next.opening, next)
-          const regularView = next.housePhase === 'explore' && !scriptedEye && !(next.opening && cutsPlayerControl(next.opening))
+          const regularView = next.housePhase === 'explore' && !scriptedEye && !(next.opening && cutsPlayerControl(next.opening) && next.opening.phase !== 'reveal')
           viewMotion = regularView && !restarting
             ? advanceViewMotion(viewMotion, dt, distance, !stepping || next.traversal ? 'idle'
               : running ? 'run' : crawling ? 'crawl' : walkingCrouched ? 'crouch' : 'walk')
@@ -859,6 +959,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           let aim: Vec3 = [Math.cos(next.pitch) * Math.sin(next.yaw), -Math.sin(next.pitch), -Math.cos(next.pitch) * Math.cos(next.yaw)]
           let viewForward = aim
           let viewRight: Vec3 = [Math.cos(next.yaw), 0, Math.sin(next.yaw)]
+          let viewUp: Vec3 = [0, 1, 0]
           if (scareSetup && next.housePhase !== 'explore') {
             // The take owns the camera: no bob, no player look, just the scripted
             // frame with the impact shake folded in.
@@ -885,20 +986,32 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
             const roll = regularView ? anim.roll : 0
             viewForward = [Math.cos(pitch)*Math.sin(next.yaw),-Math.sin(pitch),-Math.cos(pitch)*Math.cos(next.yaw)]
             const up: Vec3 = [-viewRight[2]*viewForward[1], Math.cos(pitch), viewRight[0]*viewForward[1]]
-            const rolledUp: Vec3 = [up[0]*Math.cos(roll)-viewRight[0]*Math.sin(roll), up[1]*Math.cos(roll), up[2]*Math.cos(roll)-viewRight[2]*Math.sin(roll)]
+            viewUp = [up[0]*Math.cos(roll)-viewRight[0]*Math.sin(roll), up[1]*Math.cos(roll), up[2]*Math.cos(roll)-viewRight[2]*Math.sin(roll)]
             viewRight = [viewRight[0]*Math.cos(roll)+up[0]*Math.sin(roll), up[1]*Math.sin(roll), viewRight[2]*Math.cos(roll)+up[2]*Math.sin(roll)]
             const focus: Vec3 = [
               eye[0] + viewForward[0], eye[1] + viewForward[1], eye[2] + viewForward[2],
             ]
-            const rotation = quat.fromLookAt(quat.create(), eye, focus, rolledUp)
+            const rotation = quat.fromLookAt(quat.create(), eye, focus, viewUp)
             world.set(camera, Transform, {
               pos: eye,
               quat: [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1],
             }).unwrap()
           }
-          if (holding || lit) {
-            const { pos } = world.get(camera, Transform).unwrap()
-            const eye: Vec3 = [pos[0]!, pos[1]!, pos[2]!]
+          const cameraPose = world.get(camera, Transform).unwrap()
+          const eye: Vec3 = [cameraPose.pos[0]!, cameraPose.pos[1]!, cameraPose.pos[2]!]
+          const pickupOffset = pickupTime === null ? flashlightPickupTarget(next, eye, viewForward) : null
+          pickupReady = pickupOffset !== null
+          const marker = pickupOffset ? flashlightMarker(pickupOffset, viewForward, viewRight, viewUp, fov) : null
+          const pickupHud = JSON.stringify({ marker, acquired })
+          if (pickupHud !== lastPickupHud) {
+            lastPickupHud = pickupHud
+            port?.postMessage({ channel: flashlightChannel, marker, acquired })
+          }
+          if (pickingUp && pickupTime !== null) {
+            world.set(handFlashlight, Transform, {
+              ...flashlightPickupPose(pickupTime, eye, viewForward, viewRight, viewUp, cameraPose.quat), scale: [1,1,1],
+            }).unwrap()
+          } else if (holding || lit) {
             if (holding) {
               const safeReach = flashlightClearance(next, eye, viewForward, viewRight)
               const reach = Math.min(safeReach, gripReach + (1-gripReach)*(1-Math.exp(-16*elapsed)))
@@ -907,7 +1020,7 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
                 const gripPos: Vec3 = reach < .29 ? flashlightHidden
                   : [flashlightHome[0]*reach, flashlightHome[1]*reach, flashlightHome[2]*reach]
                 const scale = reach < .29 ? 1 : reach
-                world.set(handFlashlight, Transform, { pos: gripPos, scale: [scale,scale,scale] }).unwrap()
+                world.set(handFlashlight, Transform, { pos: gripPos, quat: [0,0,0,1], scale: [scale,scale,scale] }).unwrap()
                 gripReach = reach
               }
             }
@@ -916,6 +1029,11 @@ export const firstPerson: Plugin.Object<{ readonly scene: string, readonly broth
           if (!holding && wasHolding) {
             world.set(handFlashlight, Transform, { pos: flashlightHidden, scale: [1,1,1] }).unwrap()
             gripReach = 1
+          }
+          if (lit !== flashlightLit) {
+            for (const { entity, on, off } of flashlightMeshes) {
+              world.set(entity, MeshRenderer, { materials: [lit ? on : off] }).unwrap()
+            }
           }
           if (lit) {
             world.set(handBeam, SpotLight, { direction: aim, intensity: flashlightIntensity, castShadow: true }).unwrap()

@@ -1,14 +1,14 @@
 import { chores, openingChannel, titleChannel, type openingView } from '../../src/opening.ts'
 import type { Action } from '../../src/key-bindings.ts'
-import { ruinChannel } from '../../src/ruin.ts'
+import { flashlightChannel, ruinChannel } from '../../src/ruin.ts'
 import { sisterVoiceOggBase64 } from './sister-voice.ogg.base64.ts'
 
 type View = ReturnType<typeof openingView>
 
 export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, crosshair: HTMLElement,
-  port: MessagePort | undefined, labels: (action: Action) => string, audioContext: () => AudioContext | undefined) {
+  port: MessagePort | undefined, labels: (action: Action) => string, audioContext: () => AudioContext | undefined, output: () => AudioNode | undefined) {
   const layer = document.createElement('div')
-  layer.style.cssText = 'position:absolute;inset:0;pointer-events:none'
+  layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;container-type:size'
   const fade = document.createElement('div')
   fade.style.cssText = 'position:absolute;inset:0;background:#000;opacity:1'
   const objective = document.createElement('div')
@@ -20,13 +20,18 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
   action.style.cssText = 'position:absolute;top:58%;left:50%;transform:translateX(-50%);max-width:86%;width:max-content;padding:6px 10px;background:#171719df;border-radius:4px'
   const toast = document.createElement('div')
   toast.style.cssText = 'position:absolute;top:30%;left:50%;transform:translateX(-50%);width:max-content;max-width:86%;padding:6px 10px;background:#171719df;border-radius:4px'
-  for (const item of [objective, subtitle, action, toast]) item.hidden = true
-  layer.append(fade, objective, subtitle, action, toast)
+  const pickup = document.createElement('kbd')
+  pickup.dataset.flashlightPickup = ''
+  pickup.style.cssText = 'position:absolute;transform:translateY(-50%);max-width:12ch;padding:2px 6px;background:#171719f2;border:1px solid #c9ba9b;border-radius:4px;color:#fff;font:600 13px system-ui;text-align:center'
+  for (const item of [objective, subtitle, action, toast, pickup]) item.hidden = true
+  layer.append(fade, objective, subtitle, action, toast, pickup)
   parent.append(layer)
   controls.hidden = true
   crosshair.style.visibility = 'hidden'
   let current: View | undefined
   let active = false
+  let flashlightAcquired = false
+  let pickupMarker: readonly [number, number] | null = null
   let cue = ''
   let voice = -1
   let pendingVoice = -1
@@ -52,7 +57,13 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     const choreLines = chores.map(({ name }, index) => `${completed & (1 << index) ? '✓' : '□'} ${name}`)
     if (phase === 'chores' && completed !== (1 << chores.length) - 1) choreLines.push(`按 ${labels('chores')} 跳过全部家务`)
     text(objective, phase === 'chores' ? ['准备出门', ...choreLines].join('\n')
-      : phase === 'leave' ? '下楼寻找妹妹' : phase === 'tutorial' ? `探索废墟，寻找离开的道路\n${labels('flashlight')} 开关手电筒` : '')
+      : phase === 'leave' ? '下楼寻找妹妹' : outdoors && !flashlightAcquired ? '拿起走廊窗沿上的手电筒'
+        : phase === 'tutorial' ? `探索废墟，寻找离开的道路\n${labels('flashlight')} 开关手电筒` : '')
+    text(pickup, active && outdoors && pickupMarker ? labels('interact') : '')
+    if (pickupMarker) {
+      pickup.style.left = `clamp(8px, calc(50% + ${pickupMarker[0]}cqh + 18px), calc(100% - 7ch))`
+      pickup.style.top = `${pickupMarker[1]}%`
+    }
     text(subtitle, line ? `妹妹　${line}` : '')
     const hints = [`${['forward', 'left', 'backward', 'right'].map(key => labels(key as Action)).join('　')} 移动`,
       `按住 ${labels('sprint')} 奔跑`, `按 ${labels('crouch')} 下蹲，穿过横梁`, `在地面木条附近按 ${labels('jump')} 跳过碎石`,
@@ -74,7 +85,7 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     filter.frequency.value = cutoff
     source.buffer = buffer
     source.loop = loop
-    source.connect(filter).connect(gain).connect(ctx.destination)
+    source.connect(filter).connect(gain).connect(output() ?? ctx.destination)
     const t = ctx.currentTime + when
     gain.gain.setValueAtTime(0, t)
     gain.gain.linearRampToValueAtTime(volume, t + 0.045)
@@ -96,7 +107,7 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     gain.gain.setValueAtTime(0, time)
     gain.gain.linearRampToValueAtTime(volume, time + 0.035)
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.18)
-    bird.connect(gain).connect(ctx.destination)
+    bird.connect(gain).connect(output() ?? ctx.destination)
     bird.start(time)
     bird.stop(time + 0.19)
   }
@@ -129,6 +140,8 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     if (!active || !ctx || ctx.state !== 'running') return
     if (name === 'knock') {
       for (const delay of [0, 0.24]) noise(ctx, 0.13, 0.42, 235, delay)
+    } else if (name === 'barricade') {
+      for (const delay of [0,.135,.27]) noise(ctx, .11, .29, 410, delay)
     } else if (name === 'steps' || name === 'steps-away' || name === 'approach') {
       const count = name === 'approach' ? 2 : 7
       for (let i = 0; i < count; i++) noise(ctx, 0.14, name === 'steps-away' ? 0.17 - i * 0.019 : 0.058 + i * 0.01, 260, i * 0.43)
@@ -166,7 +179,7 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     const gain = ctx.createGain()
     gain.gain.value = 0.92
     source.buffer = buffer
-    source.connect(gain).connect(ctx.destination)
+    source.connect(gain).connect(output() ?? ctx.destination)
     source.onended = () => {
       if (activeSource === source) activeSource = undefined
       gain.disconnect()
@@ -237,6 +250,12 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     speakFallback(line)
   }
   const listener = ({ data }: MessageEvent) => {
+    if (data?.channel === flashlightChannel) {
+      flashlightAcquired = data.acquired === true
+      pickupMarker = data.marker
+      render()
+      return
+    }
     if (data?.channel === titleChannel) {
       // The title card drives the short blackout; the wake take inherits the same fade.
       fade.style.opacity = String(data.fade)
@@ -251,7 +270,7 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
     active = true
     const ctx = audioContext()
     if (ctx) ensureVoiceBuffers(ctx)
-    if (cue !== current.cue) sound(current.cue)
+    if (cue !== current.cue && current.phase !== 'reveal') sound(current.cue)
     cue = current.cue
     if (voice !== current.voice) {
       voice = current.voice
@@ -263,6 +282,7 @@ export function installOpeningHud(parent: HTMLElement, controls: HTMLElement, cr
   }
   const pause = () => {
     active = false
+    pickup.hidden = true
     stopVoicePlayback()
     ambience?.stop()
     ambience = undefined
