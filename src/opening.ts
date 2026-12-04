@@ -35,6 +35,17 @@ const reminderLines = [
   [16.2, '别在屋里待太久了。', 1.35], [19.1, '记得出来找我。', 1.05],
 ] as const
 
+export const bedroomDoorOpenTime = 2.2
+export const bedroomReactionTime = 2.85
+export const bedroomWalkOutTime = 3.90
+export const doorCloseTime = 5.28
+export const boardStart = 5.73
+export const bedroomExitDuration = 6.45
+export const bedroomSealBoards: readonly Block[] = [
+  { id: 'house-bedroom-seal-lower', center: [threshold[0], .57, threshold[2]+.105], size: [1.39,.19,.085], surface: 'trim' },
+  { id: 'house-bedroom-seal-middle', center: [threshold[0], 1.15, threshold[2]+.15], size: [1.46,.21,.09], surface: 'trim' },
+  { id: 'house-bedroom-seal-upper', center: [threshold[0], 1.70, threshold[2]+.106], size: [1.40,.18,.086], surface: 'trim' },
+]
 export type Opening = {
   phase: 'wake' | 'rise' | 'chores' | 'reminder' | 'leave' | 'reveal' | 'tutorial' | 'explore'
   time: number
@@ -43,12 +54,16 @@ export type Opening = {
   elapsed: number
   tip: number
   notice: number
+  exitFrom?: Pick<Player, 'x' | 'z' | 'yaw' | 'pitch'>
 }
 export const startOpening = (): Opening => ({ phase: 'wake', time: 0, completed: 0, active: -1, elapsed: 0, tip: 0, notice: -1 })
 export const choresDone = (opening: Opening) => opening.completed === (1 << chores.length) - 1
 export const doorReleased = (opening: Opening) => ['reveal', 'tutorial', 'explore'].includes(opening.phase)
+export const bedroomExitSealed = (opening: Opening) =>
+  opening.phase === 'tutorial' || opening.phase === 'explore' || (opening.phase === 'reveal' && opening.time >= boardStart)
+
 export const cutsPlayerControl = (opening: Opening) => ['wake', 'rise', 'reminder'].includes(opening.phase) ||
-  (opening.phase === 'reveal' && opening.time < 1.8) || opening.active >= 0
+  opening.phase === 'reveal' || opening.active >= 0
 
 /** The two Sister takes that pin the camera. The skip key ends them at once. */
 export const skippableTake = (opening: Opening) =>
@@ -119,8 +134,11 @@ export function advanceOpening(value: Opening, player: Player, input: Controls, 
   if (state.phase === 'wake' && state.time >= 29) return change('rise')
   if (state.phase === 'rise' && state.time >= 1.2) return change('chores')
   if (state.phase === 'reminder' && state.time >= 27) return change('leave')
-  if (state.phase === 'reveal' && state.time >= 3) return change('tutorial')
-  if (state.phase === 'leave' && input.interact && openingTarget(state, player) === 'door') return change('reveal')
+  if (state.phase === 'reveal' && state.time >= bedroomExitDuration) return { ...change('tutorial'), exitFrom: undefined, tip: 1 }
+  if (state.phase === 'leave' && input.interact && openingTarget(state, player) === 'door') {
+    const { x, z, yaw, pitch } = player
+    return { ...change('reveal'), exitFrom: { x, z, yaw, pitch } }
+  }
   if (state.phase !== 'chores') return state
   if (state.active >= 0) {
     state.elapsed += delta
@@ -141,6 +159,7 @@ export function advanceOpening(value: Opening, player: Player, input: Controls, 
 
 export const tutorialSteps = ['移动', '奔跑', '下蹲', '跳跃', '攀爬'] as const
 export const tutorialMantle = 'house-promise-mantle'
+export const tutorialMantleHeight = 1.68
 export const tutorialJump = 'house-promise-debris'
 export const mantlePrompt = (player: Player) => player.y > -.2 && player.y < .9 &&
   player.x > -2.93 && player.x < -1.36 && player.z > 10.4 && player.z < 12.9
@@ -171,12 +190,37 @@ export function tutorialHint(state: Opening, player: Player) {
 }
 
 export function openingDoorAngle(state: Opening) {
-  if (doorReleased(state)) return (state.phase === 'reveal' ? ease(progress(state.time, 0, 2.2)) : 1) * 1.40
+  if (state.phase === 'reveal') {
+    const t = state.time
+    return 1.40 * ease(progress(t, 0, bedroomDoorOpenTime)) * (1 - ease(progress(t, doorCloseTime, boardStart)))
+  }
+  if (bedroomExitSealed(state)) return 0
   if (state.phase !== 'wake' && state.phase !== 'reminder') return 0
   const t = state.time
   const reminder = state.phase === 'reminder'
   return 1.4 * Math.max(ease(progress(t, reminder ? 1.8 : 0.8, reminder ? 2.7 : 2)) * (1 - ease(progress(t, 4.7, 5.6))),
     ease(progress(t, 21.9, 23.1)) * (1 - ease(progress(t, 25.7, 26.7))))
+}
+
+export function bedroomExitPose(state: Opening) {
+  if (state.phase !== 'reveal' || !state.exitFrom) return
+  const from = state.exitFrom
+  const align = ease(progress(state.time, 1.05, bedroomDoorOpenTime))
+  const cross = ease(progress(state.time, bedroomWalkOutTime, doorCloseTime))
+  const turn = ease(progress(state.time, 0, .65))
+  const stagedZ = Math.max(from.z, threshold[2]-.58)
+  const yawDelta = Math.atan2(Math.sin(Math.PI-from.yaw), Math.cos(Math.PI-from.yaw))
+  return {
+    x: mix(from.x, threshold[0], align), z: mix(mix(from.z, stagedZ, align), hall[2], cross),
+    yaw: from.yaw + yawDelta*turn, pitch: mix(from.pitch, 0, turn),
+  }
+}
+
+export function bedroomSealProgress(state: Opening, board: number) {
+  if (!bedroomExitSealed(state)) return 0
+  if (state.phase !== 'reveal') return 1
+  const start = boardStart + board*.135
+  return ease(progress(state.time, start, start+.30))
 }
 
 function walk(from: Vec3, to: Vec3, time: number, start: number, end: number): Vec3 {
@@ -362,7 +406,7 @@ export function openingView(state: Opening, player: Player) {
   const line = candidate && state.time < candidate[0] + 3.15 ? candidate : undefined
   const cue = state.phase === 'wake' ? (state.time > 25.7 ? 'close' : state.time > 22.42 ? 'steps-away' : state.time > 1.25 && state.time < 5.55 ? 'steps' : '')
     : state.phase === 'reminder' ? (state.time > 25.7 ? 'close' : state.time > 22.42 ? 'steps-away' : state.time >= 4.8 ? '' : state.time > 2 ? 'steps' : state.time > 0.8 ? 'knock' : 'approach')
-      : state.phase === 'reveal' ? 'reveal' : state.active >= 0 ? ['cloth', 'water', 'cloth', 'window'][state.active] : ''
+      : state.phase === 'reveal' ? (state.time >= boardStart ? 'barricade' : state.time >= doorCloseTime ? 'close' : 'reveal') : state.active >= 0 ? ['cloth', 'water', 'cloth', 'window'][state.active] : ''
   return { phase: state.phase, completed: state.completed, active: state.active, target: openingTarget(state, player),
     tip: tutorialHint(state, player), windowOpen: bedroomWindowProgress(state), line: line?.[1] ?? '', voice: line ? lineIndex + (state.phase === 'wake' ? 0 : 6) : -1,
     cue, notice: state.time < 1.9 ? state.notice : -1, skippable: skippableTake(state),

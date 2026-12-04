@@ -2,11 +2,12 @@ import { createMeshBuilder } from '@forgeax/engine/geometry'
 import { Materials } from '@forgeax/engine/render'
 import { RenderQueue, type AssetGuid, type SceneEntity } from '@forgeax/engine/types'
 import type { Vec3 } from '../src/graybox.ts'
-import { crawlOpening, exitKey, lowerFloor, ruinWindows } from '../src/house-blockout.ts'
+import { crawlOpening, exitKey, lowerFloor, lowerHallSouth, ruinWindows, storageDoor } from '../src/house-blockout.ts'
 import { voxelSurface, type VoxelFill } from './opening/voxel-surface.ts'
 import { authorP1Rubble, p1RubbleOwner, p1RubblePalette } from './p1-rubble.ts'
 import { authorP2Storage, p2StorageOwner, p2StoragePalette } from './p2-storage.ts'
 import { authorP3Collapse, p3CollapseOwner, p3CollapsePalette } from './p3-collapse.ts'
+import { storageRearEntry } from '../src/lower-storage.ts'
 import { authorLowerStorage, lowerStorageOwner } from './lower-storage.ts'
 
 export const ruinRoot = 'house-ruin-root'
@@ -144,7 +145,51 @@ for (const [x,z] of [[1.99,9], [6.35,9]] as const) {
 }
 for (let i=0;i<7;i++)box('dark',[-1.88+i*.17,1.008,11.37],[.18,.12,.19],i*.24)
 cabinet(8.95,13.88,.72,1.16,.53)
-solid([1.78,base,18.15],f=>{f('iron',[0,.14,0],[.24,.28,.30]);f('cloth',[.04,.52,0],[.054,.74,.054]);f('iron',[.08,.92,0],[.16,.04,.045])},0,ruinRoot,-.12)
+solid([1.78,base,18.49],f=>{f('iron',[0,.14,0],[.24,.28,.30]);f('cloth',[.04,.52,0],[.054,.74,.054]);f('iron',[.08,.92,0],[.16,.04,.045])},0,ruinRoot,-.12)
+// D1 is hinged with its shape authored on the negative-X side of the pivot.
+solid([-.695,1.08,0], f=>{
+  f('oak',[0,0,0],[1.39,2.14,.068])
+  for (const face of [-1,1]) {
+    for (const x of [-.62,.62]) f('dark',[x,0,face*.033],[.09,2.10,.019])
+    for (const y of [-.94,-.22,.95]) f('edge',[0,y,face*.038],[1.22,.085,.018])
+    f('iron',[-.52,-.13,face*.047],[.084,.15,.026])
+    f('iron',[-.46,-.12,face*.070],[.12,.032,.042])
+  }
+  for (let i=0;i<13;i++) f(i%3 ? 'dark' : 'mold',[(i%6-3)*.182,-.91+i*.10,-.036],[.025+(i%3)*.019,.09,.009])
+},0,storageDoor.id)
+for (const x of [-2.88,-1.40]) box('edge',[x,base+1.08,lowerHallSouth],[.035,2.16,.20])
+box('edge',[-2.14,base+2.17,lowerHallSouth],[1.52,.07,.20])
+const storageSignGlyphs = [["0000000000000000","0000011000000000","0011111111100000","0011111111100000","0000010000100000","0000110000100100","0011100100111100","0111000100111000","0111111111111100","0000001110000000","0001100100100000","0011100100110000","0111000100011100","0100001100000100","0000001000000000","0000000000000000"],["0000000000000000","0000100011000000","0000100010000000","0110100111111100","0111111101011100","0111101101010100","0100100011010100","0000100010010100","0001111110110100","0111101100100100","0100100001101100","0000100001001100","0000100110001100","0000101100111000","0000100000000000","0000000000000000"],["0000000000000000","0001001111111000","0001101111111100","0000000000001100","0110000000001100","0110111111101100","0110110001101100","0110111111101100","0110111111101100","0110110001101100","0110111111101100","0110011111001100","0110000000001100","0110000000011000","0000000000010000","0000000000000000"]] as const
+// Fix the sign to the corridor wall beside D1, clear of the leaf's swing.
+solid([-1.00,base+1.62,lowerHallSouth-.097], f=>{
+  f('dark',[0,0,0],[.71,.25,.063])
+  f('edge',[0,-.112,-.025],[.70,.022,.018])
+  f('iron',[.314,.085,-.039],[.022,.022,.014])
+  f('iron',[-.314,.085,-.039],[.022,.022,.014])
+  for (const [column, glyph] of storageSignGlyphs.entries()) {
+    for (const [y,row] of glyph.entries()) for (let x=0;x<16;x++) {
+      if (row[x]==='1') f('cream',[(1-column)*.218+(.5-x/16)*.196,(.5-y/16)*.196,-.040],[.015625,.015625,.016])
+    }
+  }
+})
+solid([storageRearEntry.x,base,storageRearEntry.z-.104], f=>{
+  f('dark',[0,1.08,0],[storageRearEntry.width,storageRearEntry.height,.056])
+  for (const d of [-1,1]) f('edge',[d*.55,1.08,-.014],[.11,2.16,.064])
+  f('edge',[0,2.18,-.016],[1.20,.09,.065])
+  for (const y of [.68,1.49]) f('oak',[0,y,-.065],[1.23,.115,.065])
+})
+solid([4.65,base,20.37],f=>{
+  for (const x of [-.55,.55]) f('dark',[x,.49,0],[.095,.98,.37])
+  for (const y of [.10,.37,.66,.96]) f('oak',[0,y,0],[1.18,.065,.36])
+  for (const [x,y] of [[-.42,.14],[.03,.41],[-.13,.70],[.30,.14]] as const) {
+    for (const shift of [-.068,.068]) {
+      f('dark',[x+shift,y+.039,-.025],[.102,.075,.24])
+      f('cloth',[x+shift,y+.077,.028],[.095,.070,.129])
+    }
+  }
+  f('iron',[.40,.42,.04],[.019,.74,.019])
+  f('mold',[.40,.24,.04],[.078,.34,.071])
+})
 solid(exitKey.center,f=>{f('edge',[-.055,0,0],[.091,.032,.084]);f(null,[-.052,.01,0],[.04,.06,.035]);f('edge',[.050,0,0],[.129,.028,.030]);f('edge',[.087,0,.026],[.037,.026,.039])},0,exitKey.id)
 // Blinds cast onto furniture. A few translucent ribbons suggest dust in the gaps.
 const rayBatch: Batch = { position: [], normal: [], uv: [], indices: [], finish: 'beam', owner: ruinRoot }

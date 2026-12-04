@@ -53,8 +53,8 @@ assert(Math.abs((scareShape.doorAngle * 180) / Math.PI - 106) < 1e-9)
 assert(doorSwingAt(scareCue.doorStart + door * 0.1) < scareShape.doorAngle * 0.1)
 
 // --- she waits behind the door, then emerges and rushes -------------------
-const setup = makeScareSetup([scareDoor.x - scareTriggerDistance, lowerFloor + 1.6, scareDoor.z])
-assert(setup.doorDistance > 3.9 && setup.doorDistance < 4.1)
+const setup = makeScareSetup([scareDoor.x + scareTriggerDistance, lowerFloor + 1.6, scareDoor.z])
+assert(Math.abs(setup.doorDistance - scareTriggerDistance) < .01)
 assert.equal(silhouetteAt(0, setup.doorDistance).visible, false)
 assert.equal(silhouetteAt(scareCue.doorEnd, setup.doorDistance).visible, false)
 const emerged = silhouetteAt(scareCue.emergeEnd - 1e-6, setup.doorDistance)
@@ -79,7 +79,7 @@ assert(quad.height > 0)
 // She steps out at a readable size, standing fully inside the frame.
 const emergeQuad = silhouetteQuad(setup, scareCue.emergeEnd)
 assert.deepEqual(silhouetteQuad(setup, scareCue.rushStart), emergeQuad)
-assert(silhouetteAt(scareCue.rushStart + 1 / 60, setup.doorDistance).distance < emerged.distance - 0.08)
+assert(silhouetteAt(scareCue.rushStart + 1 / 60, setup.doorDistance).distance < emerged.distance - .05)
 assert(emerged.distance < setup.doorDistance - 0.75)
 assert(emergeQuad)
 assert(emergeQuad.height > 20 && emergeQuad.height < 60)
@@ -124,6 +124,13 @@ assert(pressedQuad.left < 0 && pressedQuad.left + pressedQuad.width > 100)
 assert.equal(blackoutAt(0), 0)
 assert.equal(blackoutAt(scareCue.emergeEnd), 0)
 assert.equal(blackoutAt(scareCue.sealStart - 1e-6), 0)
+// The black starts exactly six tenths into the lunge, not at its tail.
+assert(Math.abs((scareCue.sealStart - scareCue.rushStart) / rush - scareShape.settlePoint) < 1e-9)
+assert(scareShape.settlePoint >= .5 && scareShape.settlePoint < .8)
+const visibleApproach = silhouetteAt(scareCue.sealStart, setup.doorDistance)
+assert(emerged.distance - visibleApproach.distance > 1)
+// Keep almost half of the forward movement for the final fraction of a second.
+assert(visibleApproach.distance - landed.distance > (emerged.distance - landed.distance) * .4)
 // Already going before she reaches the lens: the frame is not waiting for her.
 const midRush = blackoutAt((scareCue.sealStart + scareCue.sealEnd) / 2)
 assert(midRush > 0.2 && midRush < 0.8)

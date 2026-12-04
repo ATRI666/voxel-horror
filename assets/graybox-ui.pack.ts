@@ -10,7 +10,7 @@ import { bindBrowserGameInput } from './browser-game-input.ts'
 import { houseChannel } from '../src/house-blockout.ts'
 import { scareChannel, scareShape, type ScareOverlay } from '../src/scare.ts'
 import { rushScareAudioBase64 } from './scare/rush-scare.wav.base64.ts'
-import { installRuinAudio } from './ruin-audio.ts'
+import { createGameAudioBus, installRuinAudio } from './ruin-audio.ts'
 import { silhouetteMarkup } from './scare/silhouette.ts'
 
 const packageId = definePackageId('3121aef7-7698-4fe8-a18c-2ae4cd913304')
@@ -239,6 +239,8 @@ export const guide: Plugin = {
         const hints = {
           link: `${labels('interact')} 打开住宅测试入口`,
           locked: '门前的废墟挡住了去路',
+          'storage-open': `${labels('interact')} 打开杂物间`,
+          'storage-close': `${labels('interact')} 关闭杂物间`,
           'collapse-open': `${labels('interact')} 打开房门`,
           'collapse-close': `${labels('interact')} 关上房门`,
           'try-lock': `${labels('interact')} 检查入户门`,
@@ -262,11 +264,13 @@ export const guide: Plugin = {
       }
       // Decode during the first input gesture so the rush never waits on media playback.
       let audio: AudioContext | undefined
+      let gameAudio: DynamicsCompressorNode | undefined
       let scream: AudioBuffer | undefined
       let activeScream: AudioBufferSourceNode | undefined
       const unlockScream = () => {
         if (!audio) {
           audio = new AudioContext()
+          gameAudio = createGameAudioBus(audio)
           const bytes = Uint8Array.from(atob(rushScareAudioBase64), char => char.charCodeAt(0))
           void audio.decodeAudioData(bytes.buffer).then(buffer => { scream = buffer }).catch(() => {})
         }
@@ -288,9 +292,12 @@ export const guide: Plugin = {
         if (!audio || audio.state !== 'running' || !scream) return
         const source = audio.createBufferSource()
         source.buffer = scream
-        source.connect(audio.destination)
+        const level = audio.createGain()
+        level.gain.value = .88
+        source.connect(level).connect(gameAudio ?? audio.destination)
         source.onended = () => {
           source.disconnect()
+          level.disconnect()
           if (activeScream === source) activeScream = undefined
         }
         activeScream = source
@@ -333,9 +340,9 @@ export const guide: Plugin = {
       yield () => port?.removeEventListener('message', receiveHouse)
       panel.append(keyPanel, controls, look, settings, keySettings, adjustment)
       guide.append(panel, crosshair, hint, note, scareLayer, blackout)
-      const openingHud = installOpeningHud(guide, controls, crosshair, port, labels, () => audio)
+      const openingHud = installOpeningHud(guide, controls, crosshair, port, labels, () => audio, () => gameAudio)
       yield openingHud.dispose
-      yield installRuinAudio(port, () => audio)
+      yield installRuinAudio(guide, port, () => audio, () => gameAudio)
       root.append(guide)
       yield () => guide.remove()
       yield bindBrowserGameInput(guide, port, panel)

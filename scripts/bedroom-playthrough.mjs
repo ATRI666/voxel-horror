@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { bedroomDoorLocal, bedroomHallFrame, bedroomYaw, titleCinematicSeconds } from '../src/opening.ts'
+import { bedroomDoorLocal, bedroomHallFrame, bedroomYaw, titleCinematicSeconds, tutorialMantleHeight } from '../src/opening.ts'
 
 export default async function bedroomPlaythrough(play) {
   const options = { read: 'voxel-horror.player', timeoutMs: 14000 }
@@ -162,9 +162,10 @@ export default async function bedroomPlaythrough(play) {
     await play.waitFor(s => s.openingView.target === 'door', options)
     await play.screenshot('bedroom-door-at-corridor-frame')
     await play.keyboard.press('KeyE')
-    await play.advance(3.1)
+    await play.advance(4.9)
     assert.equal((await worldState()).opening.phase, 'tutorial')
     await play.screenshot('bedroom-door-direct-to-corridor')
+    await look(Math.PI / 2)
     await move('w', s => -4.72 - s.x)
     const standingInHall = await worldState()
     assert(standingInHall.z > bedroomHallFrame[2] + 1)
@@ -189,7 +190,7 @@ export default async function bedroomPlaythrough(play) {
     await drive(Math.PI, s => s.z > 10.87)
     await play.keyboard.press('Space')
     await play.waitFor(s => s.traversal?.obstacleId === 'house-promise-mantle', options)
-    await play.waitFor(s => !s.traversal && s.grounded && s.y === 1.04, options)
+    await play.waitFor(s => !s.traversal && s.grounded && s.y === tutorialMantleHeight, options)
     await drive(Math.PI, s => s.z > 16.05)
     await drive(Math.PI / 2, s => s.x > .16)
     await drive(Math.PI / 2, s => s.x > 1.45 && s.crouchProgress > .8, true)

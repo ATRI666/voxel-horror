@@ -1,6 +1,6 @@
 import type { Vec3 } from '../src/graybox.ts'
 import { lowerFloor } from '../src/house-blockout.ts'
-import { storageFurniture } from '../src/lower-storage.ts'
+import { storageFurniture, storageKeyTable, storageRackFrameHeight } from '../src/lower-storage.ts'
 import type { VoxelFill } from './opening/voxel-surface.ts'
 
 export const lowerStorageOwner = 'house-ruin-lower-storage'
@@ -43,10 +43,11 @@ export function authorLowerStorage(add: Add) {
     const w=x[1]-x[0], d=z[1]-z[0]
     const cx=(x[0]+x[1])/2, cz=(z[0]+z[1])/2
     const wood = id==='wall-shelves'
-    const levels = [.15,.82,1.49,2.15]
+    const levels = wood ? [.15,.82,1.49,2.15] : [.15,.95,1.72,2.48]
+    const frameHeight = wood ? 2.232 : storageRackFrameHeight
     add([cx,lowerFloor,cz],fill=>{
       for (const side of [-1,1]) for (const end of [-1,1]) {
-        fill(wood?'oak':'iron',[side*(w/2-.048),1.116,end*(d/2-.052)],[.083,2.232,.095])
+        fill(wood?'oak':'iron',[side*(w/2-.048),frameHeight/2,end*(d/2-.052)],[.083,frameHeight,.095])
       }
       for (const height of levels) {
         fill('oak',[0,height-.048,0],[w-.044,.096,d-.046])
@@ -74,7 +75,7 @@ export function authorLowerStorage(add: Add) {
     })
   }
   const locker = storageFurniture[3]
-  add([-.39,lowerFloor,19.57],fill=>{
+  add([-.39,lowerFloor,(locker.z[0]+locker.z[1])/2],fill=>{
     fill('iron',[0,1.06,0],[.65,2.12,1.25])
     for (const z of [-.294,.294]) {
       fill('mold',[-.334,1.09,z],[.035,1.98,.555])
@@ -85,17 +86,17 @@ export function authorLowerStorage(add: Add) {
   })
   cargo(-.5,0,locker.z[0]+.27,.56,.53,.44,1)
   cargo(-.49,.53,locker.z[0]+.28,.42,.29,.32,0)
-  add([-.78,lowerFloor,18.61],fill=>{
+  add([-.78,lowerFloor,19.61],fill=>{
     fill('iron',[0,.14,0],[.21,.28,.23])
     fill('dark',[0,.281,0],[.18,.021,.19])
     fill('oak',[.04,.75,.11],[.033,1.42,.035])
     fill('edge',[.042,.16,.11],[.093,.25,.15])
   },0,-.06)
-  add([-5.45,lowerFloor+.81,20.80],fill=>{
+  add([-6.92,lowerFloor+.81,21.26],fill=>{
     fill('oak',[0,0,0],[.13,1.58,.29])
     fill('edge',[.06,0,-.14],[.066,1.40,.115])
   },0,-.13)
-  add([-3.03,lowerFloor,21.525],fill=>{
+  add([storageKeyTable.x,lowerFloor,storageKeyTable.z],fill=>{
     fill('oak',[0,.731,0],[1.20,.078,.25])
     for(const x of [-.52,.52]) for(const z of [-.087,.087]) fill('edge',[x,.35,z],[.082,.70,.067])
     fill('dark',[0,.60,-.10],[1.05,.13,.043])
